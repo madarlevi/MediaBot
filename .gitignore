@@ -1,0 +1,12 @@
+node_modules/
+target/
+dist/
+testdata/
+release/
+*.log
+__pycache__/
+.env
+
+# Reference material about a third-party program: not ours to redistribute
+docs/screenshots/filebot/
+docs/research/

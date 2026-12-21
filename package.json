@@ -1,0 +1,45 @@
+{
+  "name": "mediabot",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "tauri": "tauri",
+    "format": "prettier --write . && cargo fmt --all",
+    "format:check": "prettier --check .",
+    "test:core": "bash tools/test-core.sh",
+    "test:e2e": "node tools/e2e/run.mjs target/debug/mediabot.exe"
+  },
+  "dependencies": {
+    "@tanstack/react-virtual": "^3.15.4",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  },
+  "license": "GPL-3.0-or-later",
+  "author": "Levente Madár",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/madarlevi/MediaBot.git"
+  }
+}

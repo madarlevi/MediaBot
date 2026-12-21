@@ -1,0 +1,35 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes: { value: "Please remove API keys and personal paths from text and screenshots. Magyarul is írhatsz." }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "And what did you expect instead?" }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      {
+        label: Steps to reproduce,
+        description: "For wrong matches, include the exact file name.",
+        placeholder: "1. Load …\n2. Press Match …",
+      }
+    validations: { required: true }
+  - type: dropdown
+    id: files
+    attributes:
+      {
+        label: "Were files lost or wrongly renamed?",
+        options: ["No", "Yes, and undo fixed it", "Yes, and undo did not fix it"],
+      }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: MediaBot version, description: Settings → About }
+    validations: { required: true }
+  - type: input
+    id: windows
+    attributes: { label: Windows version, placeholder: Windows 11 24H2 }
+    validations: { required: true }

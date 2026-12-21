@@ -20,7 +20,7 @@ pub fn movie_hash(path: &Path) -> Result<Option<String>> {
     for pos in [SeekFrom::Start(0), SeekFrom::Start(size - CHUNK as u64)] {
         f.seek(pos)?;
         f.read_exact(&mut buf)?;
-        h = buf.chunks_exact(8).fold(h, |h, c| h.wrapping_add(u64::from_le_bytes(c.try_into().unwrap())));
+        h = buf.as_chunks::<8>().0.iter().fold(h, |h, c| h.wrapping_add(u64::from_le_bytes(*c)));
     }
     Ok(Some(format!("{h:016x}")))
 }

@@ -24,8 +24,9 @@ export async function launch(exe, data, env, port) {
   const child = spawn(exe, [], {
     env: {
       ...process.env,
-      ...(data && { MEDIABOT_DATA: data, WEBVIEW2_USER_DATA_FOLDER: path.join(data, "webview") }),
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+      ...(data
+        ? { MEDIABOT_DATA: data, MEDIABOT_DEBUG_PORT: String(port) }
+        : { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }),
       ...env,
     },
     stdio: "inherit",

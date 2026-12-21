@@ -69,7 +69,7 @@ async function scenario(name, port, body) {
     await body(ctx);
     assert.deepEqual(app.errors, [], "console errors");
   } catch (e) {
-    if (results.at(-1)?.[2] !== false) {
+    if (!results.some((r) => r[0] === name && !r[2])) {
       results.push([name, "scenario", false]);
       console.log(`FAIL ${name}: ${e.message}`);
     }

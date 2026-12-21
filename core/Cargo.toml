@@ -15,7 +15,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "fs"] }
 tokio-util = "0.7"
 futures = "0.3"
-walkdir = "2"
+walkdir = "3"
 thiserror = "2"
 chrono = { version = "0.4", features = ["serde"] }
 encoding_rs = "0.8"

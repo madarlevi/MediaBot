@@ -21,9 +21,9 @@ pub fn detect_encoding(bytes: &[u8], lang: Option<&str>) -> &'static Encoding {
     if lang.is_some_and(|l| l.starts_with("hu")) {
         return WINDOWS_1250;
     }
-    let mut d = chardetng::EncodingDetector::new();
+    let mut d = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Allow);
     d.feed(bytes, true);
-    d.guess(lang.map(|l| l.as_bytes()).filter(|l| l.len() == 2 && *l != b"en"), false)
+    d.guess(lang.map(|l| l.as_bytes()).filter(|l| l.len() == 2 && *l != b"en"), chardetng::Utf8Detection::Deny)
 }
 pub fn to_utf8(bytes: &[u8], lang: Option<&str>) -> (String, &'static str) {
     let enc = detect_encoding(bytes, lang);

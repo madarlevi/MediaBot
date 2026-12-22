@@ -31,6 +31,7 @@
 | Settings, connection tests, Credential Manager | Verified | live TMDB: rejection of an invalid key only |
 | Hungarian and English interface | Verified | |
 | EXE installer: install, reinstall, start, uninstall | Verified | not code-signed |
+| Portable version | Verified | |
 | MSI installer | Implemented | content extracted and started; not installed |
 
 ## Not started

@@ -29,7 +29,11 @@ Free and open source, for Windows and Linux. A small native program, not a web p
 
 | Unsure? It asks | Name formats with live preview |
 |---|---|
-| ![Choosing between two films with the same title](docs/screenshots/mediabot/disambiguation.png) | ![Format editor](docs/screenshots/mediabot/format-editor.png) |
+| ![Choosing between two films with the same title](docs/screenshots/mediabot/disambiguation.png) | ![Format editor](docs/screenshots/mediabot/format-saved.png) |
+
+| Your own title, TheTVDB, or an ID | A mode for films and one for series |
+|---|---|
+| ![Searching TheTVDB with a typed title](docs/screenshots/mediabot/match-tvdb.png) | ![Menu with movie and series modes](docs/screenshots/mediabot/fetch-menu.png) |
 
 ## Install
 1. Download from the [latest release](https://github.com/madarlevi/MediaBot/releases/latest):
@@ -55,7 +59,9 @@ Free and open source, for Windows and Linux. A small native program, not a web p
 Keys are kept in Windows Credential Manager or the Linux keyring and sent only to their own service. Details: [API setup](docs/API_SETUP.md).
 
 ## Status
-Version 2 has a new native window, TheTVDB and Linux packages. It is covered by automated tests, including the real program running against mock services, but it has had little use with the live services so far. Try it on a copy of a few files first, and please [report](https://github.com/madarlevi/MediaBot/issues/new/choose) wrong matches. [What is tested and what is missing](docs/DEVELOPMENT_PROGRESS.md)
+The files in the table belong to version 2.0, which brings the native window, TheTVDB, saved formats and the Linux packages. Version 1 has only the two Windows installers and needs WebView2; installing 2.0 over it keeps settings, history and keys.
+
+MediaBot is covered by automated tests, including the real program running against mock services, but it has had little use with the live services so far. Try it on a copy of a few files first, and please [report](https://github.com/madarlevi/MediaBot/issues/new/choose) wrong matches. [What is tested and what is missing](docs/DEVELOPMENT_PROGRESS.md)
 
 ## Development
 Rust with a [Slint](https://slint.dev) interface.
@@ -65,7 +71,7 @@ cargo run -p mediabot-desktop
 [Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## Magyarul
-A MediaBot felismeri a filmjeidet és sorozataidat, magyar címmel átnevezi és mappákba rendezi őket, és feliratot keres hozzájuk. Minden változtatást előre megmutat, soha nem ír felül fájlt, és minden művelet visszavonható. Telepítés után a **Kulcsok megadása** gombbal add meg az ingyenes TMDB-kulcsodat (vagy a TheTVDB-kulcsodat). Ha nem talál valamit, nyomd meg a Párosítást Shifttel, és írd be a címet vagy az azonosítót. Hibát magyarul is [bejelenthetsz](https://github.com/madarlevi/MediaBot/issues/new/choose).
+A MediaBot felismeri a filmjeidet és sorozataidat, magyar címmel átnevezi és mappákba rendezi őket, és feliratot keres hozzájuk. Minden változtatást előre megmutat, soha nem ír felül fájlt, és minden művelet visszavonható. Telepítés után a **Kulcsok megadása** gombbal add meg az ingyenes TMDB-kulcsodat (vagy a TheTVDB-kulcsodat). Ha nem talál valamit, nyomd meg a Párosítást Shifttel, és írd be a címet vagy az azonosítót. A saját fájlnévformátumaidat névvel elmentheted. Windowson és Linuxon is fut. Hibát magyarul is [bejelenthetsz](https://github.com/madarlevi/MediaBot/issues/new/choose).
 
 ## License and credits
 [GPL-3.0-or-later](LICENSE) © 2026 Levente Madár

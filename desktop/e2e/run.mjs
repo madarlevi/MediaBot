@@ -522,6 +522,7 @@ const tools = () =>
       await a.fill("TheTVDB API-kulcs", "tvdb-key");
       await a.click("Mentés és teszt", { nth: 1 });
       await until(async () => (await a.text()).split("A kapcsolat működik").length > 2, "both services work");
+      await until(async () => !(await a.text()).includes("Nincs beállítva: TheTVDB"), "old message gone", 12000);
       await a.shot(`${shots}/settings-providers.png`);
       await a.scroll(580, 500, -1200);
       await a.click("Mentés és teszt", { nth: 2 });

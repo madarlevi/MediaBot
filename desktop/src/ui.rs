@@ -426,6 +426,10 @@ impl Win {
             }
         });
     }
+    pub fn clear_toasts(&self) {
+        self.sh.borrow_mut().toasts.clear();
+        self.show_toasts()
+    }
     fn show_toasts(&self) {
         let v: Vec<Toast> = self.sh.borrow().toasts.iter().map(|t| t.1.clone()).collect();
         self.s().set_toasts(ModelRc::new(VecModel::from(v)));

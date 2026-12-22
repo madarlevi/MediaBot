@@ -4,24 +4,27 @@ All tests use synthetic files and temporary folders. Never point them at a real 
 
 | Suite | Command | Covers |
 |---|---|---|
-| Core (Rust) | `bash tools/test-core.sh` | parsing, templates, planning, journal, undo, encodings, hashes, API clients against mock servers, 10,000 real files |
-| UI (Vitest) | `npm test` | selection, settings, translations, rename flow, conflicts, missing key |
-| Types | `npm run typecheck` | |
-| End to end | `npx tauri build --debug --no-bundle`, then `node tools/e2e/run.mjs target/debug/mediabot.exe` | the real program, driven through its window, with a mock TMDB/OpenSubtitles |
-| Recycle Bin | `node tools/e2e/run.mjs <exe> trash` | undo of a copy; leaves one 4-byte file in the bin |
-| Installed copy | `node tools/e2e/installed.mjs <exe>` | normal mode, native dialog, Credential Manager, live TMDB rejection; refuses to run if user data exists |
+| Core | `bash tools/test-core.sh` | parsing, formats, planning, journal, undo, encodings, hashes, API clients against mock servers, 10,000 real files |
+| Window logic | `cargo test -p mediabot-desktop` | selection, settings, saved formats, translations, questions |
+| End to end (Windows) | `cargo build -p mediabot-desktop`, then `node desktop/e2e/run.mjs target/debug/mediabot.exe` | the real program, driven through its window, with mock TMDB, TheTVDB and OpenSubtitles |
+| Linux window | `node desktop/e2e/linux.mjs <program> <folder for pictures>` | Shift + Match, choosing and renaming with mouse and keyboard; needs Xvfb, xdotool, ImageMagick |
+| Linux packages | `bash packaging/linux/test.sh <packages> <folder for pictures>` as root in a throw-away container | install, start, remove |
+| Recycle Bin | `node desktop/e2e/run.mjs <exe> trash` | undo of a copy; leaves one 4-byte file in the bin |
+| Installed copy | `node desktop/e2e/installed.mjs <exe>` | normal mode, native dialog, Credential Manager, live TMDB rejection; refuses to run if user data or a stored key exists |
 
-End-to-end scenarios (`rename`, `tools`, `scale`) run side by side and can be named individually. A failure saves `testdata/e2e/fail-<scenario>.png`. FFmpeg and Python must be on `PATH`. The network test uses `\\localhost\C$` and says SKIPPED when it is unavailable.
+End-to-end scenarios (`rename`, `tools`, `scale`) run side by side and can be named individually. A failure saves `testdata/e2e/fail-<scenario>.png`. Test windows give the keyboard back to the program you are working in. FFmpeg and Python must be on `PATH`. The network test uses `\\localhost\C$` and says SKIPPED when it is unavailable.
 
-## Results, 2026-12-22, Windows 11 Pro 26200
-- Core 46/46, UI 18/18, typecheck clean
-- End to end 33/33 on the current build (30/30 on the installed copy, before three steps were added); Recycle Bin 1/1; the 11 `tools` steps also on the executable from the MSI
-- Installed copy 8/8; install, reinstall over it (data kept) and uninstall (program removed, data kept) worked with the EXE installer
-- 10,000 files: matched in about 1.2 s with a warm mock server and two distinct titles; longest UI pause 44–100 ms. The core test with many distinct titles took 9.6 s for 240 requests; renaming 10,000 files about 8 s
-- Killed during a batch: 250 files moved on disk, 250 in the journal, all undone
+The `Packages` workflow builds every download, installs it on its own system and starts it.
+
+## Results for 2.0.0, 2026-12-22, Windows 11 Pro 26200
+- End to end 40/40; window logic 10/10; core tests pass on Windows and Linux
+- EXE installer: installed over 1.0.0, then uninstalled; settings are kept
+- deb, rpm, Arch package, AppImage and tar.gz: started in containers with Ubuntu 22.04, Debian 13, Fedora 45, openSUSE Tumbleweed and Arch
+- Linux keyring: a key was stored in GNOME Keyring and not in the database
+- 10,000 files: matched in about 0.7 s with a warm mock server and two distinct titles; longest UI pause about 10 ms
 
 ## Not tested
-- Successful matching against the live TMDB, and anything against live OpenSubtitles: no keys were available. Both were tested against mock servers written from the public API documentation.
-- Installing the MSI (needs administrator rights). Its content was extracted and the program in it was run.
+- Successful matching against the live TMDB, and anything against the live TheTVDB and OpenSubtitles. They were tested against mock servers written from the public API documentation.
+- Linux on a real desktop: Wayland, native file dialogs, dragging files, KWallet. The tests use a virtual X11 screen.
+- Windows 10, display scaling above 125 %, high contrast and screen readers. The tests send the drop event directly rather than dragging from Explorer.
 - A remote file server; only a local administrative share was used.
-- Windows 10, high contrast and screen readers. The tests send the drop event directly rather than dragging from Explorer.

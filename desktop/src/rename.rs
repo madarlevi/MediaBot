@@ -642,6 +642,7 @@ impl Win {
             me.ren.borrow_mut().mat.busy = false;
             match r {
                 Ok(l) => {
+                    me.clear_toasts(); // an earlier "not an ID" is settled
                     let mut st = me.ren.borrow_mut();
                     // a pasted link knows better whether it is a film or a series
                     if let Some(c) = l.first() {

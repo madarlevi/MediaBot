@@ -39,8 +39,8 @@ jobs:
       - name: Portable copy
         run: |
           rm -rf "$(cygpath -u "$APPDATA")/app.mediabot.desktop"
-          python -m zipfile -e out/MediaBot-Portable.zip target/portable
-          node desktop/e2e/installed.mjs target/portable/MediaBot/mediabot.exe
+          python -m zipfile -e out/MediaBot-Portable.zip portable-test
+          node desktop/e2e/installed.mjs portable-test/MediaBot/mediabot.exe
       - name: Install, run and remove the MSI installer
         run: |
           exe="/c/Program Files/MediaBot/mediabot.exe"

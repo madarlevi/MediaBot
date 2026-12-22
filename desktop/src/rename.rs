@@ -512,9 +512,7 @@ impl Win {
         let prefer = self.preferred();
         Win::go(async move {
             let asked: HashSet<String> = files.iter().map(|f| f.path.clone()).collect();
-            let work = |id| {
-                back!(me, |c| commands::match_files(c, id, files, mode, lang, source, prefer))
-            };
+            let work = |id| back!(me, |c| commands::match_files(c, id, files, mode, lang, source, prefer));
             let Some(r) = me.job("matching", work).await else { return };
             let done = r.iter().filter(|r| matches!(r, MatchResult::Matched { .. })).count();
             let text = me.tf("matchedOf", &[("a", done.to_string()), ("n", r.len().to_string())]);
@@ -605,9 +603,7 @@ impl Win {
         let m = &st.mat;
         s.set_dm_kind(kind_index(m.kind));
         s.set_dm_source(source_index(m.source));
-        s.set_dm_show_eps(
-            m.kind == Kind::Episode && m.files.len() == 1 && m.files[0].parsed.airdate.is_none(),
-        );
+        s.set_dm_show_eps(m.kind == Kind::Episode && m.files.len() == 1 && m.files[0].parsed.airdate.is_none());
         s.set_dm_remember(m.remember);
         s.set_dm_busy(m.busy);
         s.set_dm_empty(if m.searched && !m.busy { self.t("noResults").into() } else { "".into() });
@@ -761,9 +757,7 @@ impl Win {
             self.show_saved();
             s.set_df_text(text.into());
             let ex = EXAMPLES[kind as usize].iter();
-            s.set_df_examples(pairs(
-                ex.map(|f| (f.to_string(), self.render_format(f).unwrap_or_default())).collect(),
-            ));
+            s.set_df_examples(pairs(ex.map(|f| (f.to_string(), self.render_format(f).unwrap_or_default())).collect()));
         }
     }
     /// Positions in the settings of the saved formats of the kind being edited.
@@ -965,9 +959,7 @@ impl Win {
         };
         self.m.batches.refresh(shown);
         let s = self.s();
-        s.set_dh_summary(
-            self.tf("histSummary", &[("n", files.to_string()), ("b", batches.to_string())]).into(),
-        );
+        s.set_dh_summary(self.tf("histSummary", &[("n", files.to_string()), ("b", batches.to_string())]).into());
         s.set_dh_can_undo(undo);
     }
     fn select_batch(self: &Rc<Self>, i: usize) {

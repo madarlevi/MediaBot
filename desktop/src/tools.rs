@@ -83,10 +83,8 @@ pub fn video_row(w: &Rc<Win>, i: usize) -> ListRow {
     let st = w.tools.borrow();
     let f = &st.videos[i];
     let have = st.existing.get(&f.path).map(Vec::as_slice).unwrap_or_default();
-    let langs: BTreeSet<String> = have
-        .iter()
-        .map(|s| s.lang.as_ref().map_or(s.ext.clone(), |l| l.chars().take(2).collect()))
-        .collect();
+    let langs: BTreeSet<String> =
+        have.iter().map(|s| s.lang.as_ref().map_or(s.ext.clone(), |l| l.chars().take(2).collect())).collect();
     let mut tip = f.path.clone();
     for s in have {
         let enc = s.encoding.as_deref().unwrap_or(&s.ext);
@@ -170,12 +168,7 @@ pub fn sum_row(w: &Rc<Win>, i: usize) -> ListRow {
 pub fn file_row(w: &Rc<Win>, i: usize) -> ListRow {
     let st = w.tools.borrow();
     let f = &st.files[st.shown[i]];
-    ListRow {
-        text: (&f.stem).into(),
-        badge: f.ext.to_lowercase().into(),
-        tip: (&f.path).into(),
-        ..Default::default()
-    }
+    ListRow { text: (&f.stem).into(), badge: f.ext.to_lowercase().into(), tip: (&f.path).into(), ..Default::default() }
 }
 pub fn group_row(w: &Rc<Win>, i: usize) -> ListRow {
     let st = w.tools.borrow();
@@ -256,7 +249,8 @@ impl Win {
     }
     fn seasons(&self) -> Vec<u32> {
         let st = self.tools.borrow();
-        let all: BTreeSet<u32> = st.shows.get(st.show).into_iter().flat_map(|l| &l.episodes).map(|e| e.season).collect();
+        let all: BTreeSet<u32> =
+            st.shows.get(st.show).into_iter().flat_map(|l| &l.episodes).map(|e| e.season).collect();
         all.into_iter().collect()
     }
     fn show_episodes(self: &Rc<Self>) {
@@ -379,8 +373,7 @@ impl Win {
                 let mut st = me.tools.borrow_mut();
                 let first = st.videos.is_empty();
                 let mut seen: HashSet<String> = st.videos.iter().map(|f| f.path.clone()).collect();
-                let v: Vec<_> =
-                    r.files.into_iter().filter(|f| !f.is_subtitle && seen.insert(f.path.clone())).collect();
+                let v: Vec<_> = r.files.into_iter().filter(|f| !f.is_subtitle && seen.insert(f.path.clone())).collect();
                 let paths = v.iter().map(|f| f.path.clone()).collect::<Vec<_>>();
                 st.videos.extend(v);
                 if first && !st.videos.is_empty() {
@@ -425,9 +418,7 @@ impl Win {
         }
         let mut q = SubQuery { languages: self.sub_langs(), ..Default::default() };
         match split_episode(&text) {
-            Some((t, s, e)) => {
-                (q.query, q.is_episode, q.season, q.episode) = (Some(t.into()), true, Some(s), Some(e))
-            }
+            Some((t, s, e)) => (q.query, q.is_episode, q.season, q.episode) = (Some(t.into()), true, Some(s), Some(e)),
             None => q.query = Some(text),
         }
         let me = self.clone();
@@ -452,9 +443,7 @@ impl Win {
         Win::go(async move {
             let v = video.clone();
             let work = |_| {
-                back!(me, |c| async {
-                    commands::sub_download(c.clone(), &c.app, v, sub.file_id, sub.language).await
-                })
+                back!(me, |c| async { commands::sub_download(c.clone(), &c.app, v, sub.file_id, sub.language).await })
             };
             let Some(r) = me.job("download", work).await else { return };
             let mut text = format!("{} ({})", me.tf("subSaved", &[("f", base_name(&r.path).into())]), r.encoding);

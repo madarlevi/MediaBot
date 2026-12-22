@@ -30,10 +30,12 @@ fn main() {
 fn run(dir: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     let app = Arc::new(state::App::new(dir)?);
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build()?;
+    let give_back = std::env::var_os("MEDIABOT_DATA").map(|_| shell::stay_behind());
+    let active = give_back.is_none();
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name("software".into())
-        .with_winit_window_attributes_hook(|a| a.with_theme(Some(winit::window::Theme::Dark)))
+        .with_winit_window_attributes_hook(move |a| a.with_theme(Some(winit::window::Theme::Dark)).with_active(active))
         .select()?;
     #[cfg(not(windows))]
     slint::set_xdg_app_id("mediabot")?; // ties the window to its menu entry
@@ -53,6 +55,11 @@ fn run(dir: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         use winit::event::WindowEvent as E;
         let Some(w) = ui::win() else { return EventResult::Propagate };
         match event {
+            E::Focused(true) => {
+                if let Some(f) = &give_back {
+                    f()
+                }
+            }
             E::ModifiersChanged(m) => w.shift.set(m.state().shift_key()),
             E::HoveredFile(_) => S::get(&w.w).set_drop_over(true),
             E::HoveredFileCancelled => S::get(&w.w).set_drop_over(false),

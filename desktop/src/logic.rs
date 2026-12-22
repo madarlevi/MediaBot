@@ -491,7 +491,10 @@ mod tests {
     fn formatting() {
         assert!(uses_probe("{n} {vf}") && uses_probe("{ac.upper()}") && !uses_probe("{n} {source}"));
         assert!(!uses_probe("{vfx}"));
-        assert_eq!((fmt_size(500), fmt_size(1536), fmt_size(5 << 30)), ("500 B".into(), "1.5 KB".into(), "5.0 GB".into()));
+        assert_eq!(
+            (fmt_size(500), fmt_size(1536), fmt_size(5 << 30)),
+            ("500 B".into(), "1.5 KB".into(), "5.0 GB".into())
+        );
         assert_eq!(fmt_duration(3725.4), "1:02:05");
         assert_eq!((base_name("D:\\a/b.mkv"), dir_name("D:\\a/b.mkv")), ("b.mkv", "D:\\a"));
         assert_eq!(fill("{a} / {n} {x}", &[("a", "{n}".into()), ("n", "2".into())]), "{n} / 2 {x}");

@@ -9,8 +9,8 @@ use windows_sys::Win32::{
     UI::{
         HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
         WindowsAndMessaging::{
-            EnumWindows, GetPropW, GetWindowRect, IsIconic, MessageBoxW, SetForegroundWindow, SetPropW, ShowWindow,
-            SystemParametersInfoW, MB_ICONERROR, SPI_GETWORKAREA, SW_RESTORE,
+            EnumWindows, GetForegroundWindow, GetPropW, GetWindowRect, IsIconic, MessageBoxW, SetForegroundWindow,
+            SetPropW, ShowWindow, SystemParametersInfoW, MB_ICONERROR, SPI_GETWORKAREA, SW_RESTORE,
         },
     },
 };
@@ -72,6 +72,14 @@ pub fn mark(w: &Window, dir: &Path) {
     };
     let _ = w;
     slint::Timer::single_shot(std::time::Duration::from_millis(1), set);
+}
+/// A test run must not take the keyboard away from whoever is working on this computer. winit activates a window
+/// again and again, so the focus goes back to the program that had it.
+pub fn stay_behind() -> impl Fn() {
+    let before = unsafe { GetForegroundWindow() } as usize;
+    move || {
+        unsafe { SetForegroundWindow(before as HWND) };
+    }
 }
 /// Centred, and never larger than the screen.
 pub fn place(w: &Window) {

@@ -32,6 +32,7 @@ async function scenario(name, body) {
   const env = {
     MEDIABOT_TMDB_URL: `${m.url}/3`,
     MEDIABOT_OS_URL: `${m.url}/os`,
+    MEDIABOT_TVDB_URL: `${m.url}/tvdb`,
     MEDIABOT_TMDBKEY: "test-key",
     MEDIABOT_OSKEY: "os-key",
     MEDIABOT_OSUSER: "u",
@@ -95,7 +96,7 @@ const rename = () =>
       c.add(f);
     c.add("The.Matrix.1999.720p.BRRip.x264.hu.srt", "1\n00:00:01,000 --> 00:00:02,000\nÁrvíztűrő\n");
     const before = c.files();
-    await c.start();
+    await c.start({ MEDIABOT_TVDBKEY: "tvdb-key" });
     await c.step("starts empty", async (a) => {
       assert.deepEqual(await a.rows("Eredeti fájlok"), []);
       await a.shot(`${shots}/rename-empty.png`);
@@ -127,8 +128,20 @@ const rename = () =>
       await a.drop([c.media]);
       await until(async () => (await a.rows("Eredeti fájlok")).length === 10, "10 rows again");
     });
-    await c.step("match; ambiguous title asks with years", async (a) => {
+    await c.step("match; nothing found: asks for another title or an ID", async (a) => {
       await a.click("Párosítás");
+      await a.see("Ezekhez a fájlokhoz nincs találat");
+      await a.see("Zzyzx.Unknown.Thing.2020");
+      await a.fill("ID vagy link", "nem-azonosító");
+      await a.click("Keresés");
+      await a.see("Ez nem ismert azonosító");
+      await a.fill("ID vagy link", "https://www.imdb.com/title/tt0133093/");
+      await a.click("Keresés");
+      await until(async () => (await a.rows("Találatok")).some((r) => r.includes("1999")), "by IMDb link");
+      await a.shot(`${shots}/not-found-id.png`);
+      await a.click("Kihagy");
+    });
+    await c.step("ambiguous title asks with years", async (a) => {
       await a.see("Ezek a fájlok nem azonosíthatók");
       const r = await a.rows("Találatok");
       assert.match(r.join("|"), /2021/);
@@ -179,6 +192,18 @@ const rename = () =>
         "preview",
       );
       await a.shot(`${shots}/format-editor.png`);
+      await a.fill("Formátum neve", "Saját kiadás");
+      await a.click("Formátum mentése");
+      await until(async () => (await a.value("Mentett formátumok")) === "Saját kiadás", "saved format selected");
+      await a.fill("Formátum", "{n}");
+      await a.pick("Mentett formátumok", "Release");
+      await until(async () => (await a.value("Formátum")).startsWith("{n.ascii()"), "built-in format");
+      await a.pick("Mentett formátumok", "Saját kiadás");
+      await until(async () => (await a.value("Formátum")) === "{n.ascii().space('.')}.{y}< {vf}>", "own format back");
+      await a.shot(`${shots}/format-saved.png`);
+      await a.click("Sorozatepizód");
+      await until(async () => (await a.value("Mentett formátumok")) === "Válassz…", "series have their own list");
+      await a.click("Film");
       await a.click("Mégse");
     });
     await c.step("cancelled confirmation changes nothing", async (a) => {
@@ -259,6 +284,44 @@ const rename = () =>
       const n = (await a.rows("Új nevek"))[0];
       assert.ok(!/[:?]/.test(n), n);
     });
+    await c.step("Shift + match: own title, series mode, TheTVDB, ID", async (a) => {
+      await a.click("Lista ürítése");
+      await a.drop([path.join(c.media, "Breaking.Bad.S01E01.720p.HDTV.x264.mkv"), path.join(c.media, "Zzyzx.Unknown.Thing.2020.mkv")]);
+      await until(async () => (await a.rows("Eredeti fájlok")).length === 2, "2 rows");
+      await a.shift(() => a.click("Párosítás"));
+      await a.see("Melyik címhez tartoznak");
+      await until(async () => (await a.rows("Találatok")).length === 1, "own title searched");
+      await a.shot(`${shots}/shift-title.png`);
+      await a.pick("Szolgáltató", "TheTVDB");
+      await until(async () => (await a.rows("Találatok")).some((r) => r.includes("TVDB: Breaking Bad")), "found on TheTVDB");
+      await a.shot(`${shots}/match-tvdb.png`);
+      await a.click("Kiválaszt");
+      await a.see("Zzyzx.Unknown.Thing.2020");
+      await a.fill("Cím", "Firefly");
+      await a.pick("Mód", "Sorozatepizód");
+      await until(async () => (await a.rows("Találatok")).some((r) => r.includes("2002")), "series by title");
+      await a.fill("ID vagy link", "tt0303461");
+      await a.pick("Szolgáltató", "TheTVDB");
+      await until(async () => (await a.rows("Találatok")).some((r) => r.includes("TVDB: Firefly")), "IMDb id on TheTVDB");
+      await a.fill("Epizód(ok)", "2");
+      await a.click("Kiválaszt");
+      await a.idle();
+      const r = (await a.rows("Új nevek")).join("\n");
+      assert.match(r, /Breaking Bad – Totál szívás - S01E01 - Egyenesen át/);
+      assert.match(r, /Firefly - S01E02 - The Train Job/);
+      assert.ok(mock.log.some((l) => l.includes("/tvdb/series/71396/extended")));
+    });
+    await c.step("without Shift nothing is asked; film mode on TheTVDB", async (a) => {
+      await a.click("Lista ürítése");
+      await a.drop([path.join(c.media, "Inception.2010.1080p.BluRay.x264-GRP.mkv")]);
+      await until(async () => (await a.rows("Eredeti fájlok")).length === 1, "1 row");
+      await a.click("Adatok lekérése");
+      await a.shot(`${shots}/fetch-menu.png`);
+      await a.click("TheTVDB");
+      await a.idle();
+      await until(async () => (await a.rows("Új nevek"))[0].includes("Eredet (2010)"), "film from TheTVDB");
+      assert.ok(mock.log.some((l) => l.includes("/tvdb/movies/117205/extended")));
+    });
     await c.step("copy into folders with a preset, original kept", async (a) => {
       await a.click("Lista ürítése");
       await a.drop([path.join(c.media, "Breaking.Bad.S01E01.720p.HDTV.x264.mkv")]);
@@ -268,7 +331,7 @@ const rename = () =>
       await a.click("Plex – sorozatok");
       await a.idle();
       await a.see("Season 01");
-      await a.click("Áthelyezés", { n: 1 });
+      await a.click("Áthelyezés", { nth: 1 });
       await a.click("Másolás");
       await a.idle();
       await sleep(300);
@@ -302,6 +365,13 @@ const rename = () =>
       await sleep(400);
       await a.close();
       const b = await c.start();
+      await b.click("Formátum szerkesztése");
+      await b.pick("Mentett formátumok", "Saját kiadás");
+      await b.click("Formátum törlése");
+      await b.see("Töröljem a mentett formátumot");
+      await b.click("Formátum törlése");
+      await until(async () => (await b.value("Mentett formátumok")) === "Válassz…", "format deleted");
+      await b.click("Mégse");
       await b.at("Másolás", { where: "big" });
       await b.click("Előzmények");
       await b.see("3 műveletben");
@@ -334,6 +404,14 @@ const tools = () =>
       for (const k of ["A", "B", "C", "Left", "D", "Backspace", "E"])
         await a.send("key", { Left: 37, Backspace: 8 }[k] ?? k.charCodeAt(0), k === "Left" ? 1 : 0);
       await until(async () => (await a.value("Sorozat címe")).toLowerCase() === "abec", "typed text");
+    });
+    await c.step("without a key TheTVDB explains itself", async (a) => {
+      await a.pick("Szolgáltató", "TheTVDB");
+      await a.fill("Sorozat címe", "Firefly");
+      await a.key("Enter");
+      await a.see("TheTVDB");
+      await until(async () => /TheTVDB.*(nincs|kulcs|beállít)/i.test(await a.text()), "message about the key");
+      await a.pick("Szolgáltató", "TMDB");
     });
     await c.step("two shows with one name can be told apart", async (a) => {
       await a.fill("Sorozat címe", "The Office");
@@ -438,18 +516,38 @@ const tools = () =>
       await a.click("Szolgáltatók");
       await a.click("Mentés és teszt");
       await a.see("A kapcsolat működik");
-      await a.click("Mentés és teszt", { n: 1 });
-      await a.see("ma még 20 letöltés");
+      await a.fill("TheTVDB API-kulcs", "wrong");
+      await a.click("Mentés és teszt", { nth: 1 });
+      await a.see("elutasította a kulcsot");
+      await a.fill("TheTVDB API-kulcs", "tvdb-key");
+      await a.click("Mentés és teszt", { nth: 1 });
+      await until(async () => (await a.text()).split("A kapcsolat működik").length > 2, "both services work");
       await a.shot(`${shots}/settings-providers.png`);
+      await a.send("wheel", 580, 500, -1200);
+      await a.click("Mentés és teszt", { nth: 2 });
+      await a.see("ma még 20 letöltés");
+      await a.send("wheel", 580, 500, 1200);
       await a.fill("TMDB API-kulcs", "bad-key");
       await a.click("Mentés és teszt");
       await a.see("elutasította a kulcsot");
-      assert.ok(!/test-key|bad-key/.test(JSON.stringify(await a.tree())));
+      assert.ok(!/test-key|bad-key|tvdb-key/.test(JSON.stringify(await a.tree())));
     });
-    await c.step("removing the key brings back the setup notice; about page", async (a) => {
-      await a.click("Eltávolítás");
-      await a.see("Töröljem");
-      await a.click("Eltávolítás");
+    await c.step("series from TheTVDB on the episodes page", async (a) => {
+      await nav(a, "Epizódok");
+      await a.pick("Szolgáltató", "TheTVDB");
+      await a.fill("Sorozat címe", "Firefly");
+      await a.key("Enter");
+      await a.see("1x02 - The Train Job");
+      await nav(a, "Beállítások");
+    });
+    await c.step("removing the keys brings back the setup notice; about page", async (a) => {
+      for (const s of ["TMDB", "TheTVDB"]) {
+        await until(async () => (await a.get("Eltávolítás", { nth: s === "TMDB" ? 0 : 1 }))?.on, "remove button");
+        await a.click("Eltávolítás", { nth: s === "TMDB" ? 0 : 1 });
+        await a.see(`Töröljem a(z) ${s}`);
+        await a.click("Eltávolítás");
+        await until(async () => !(await a.text()).includes("Töröljem"), "answered");
+      }
       await a.see("Kulcs eltávolítva");
       await a.click("Névjegy");
       await a.see("Verzió");
@@ -588,7 +686,7 @@ const trash = () =>
         await c.step("undoing a copy sends it to the Recycle Bin and keeps the original", async (a) => {
           await a.drop([c.media]);
           await until(async () => (await a.rows("Eredeti fájlok")).length === 1, "row");
-          await a.click("Átnevezés", { n: 2 });
+          await a.click("Átnevezés", { nth: 2 });
           await a.click("Másolás");
           await a.click("Párosítás");
           await a.idle();

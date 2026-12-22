@@ -84,10 +84,10 @@ export async function launch(exe, data, env) {
     for (let p = e; p; p = t[p.up]) if (f(p)) return true;
     return false;
   };
-  const get = async (name, { type = ["Button", "TabItem", "CheckBox"], where = "page", n = 0 } = {}) => {
+  const get = async (name, { type = ["Button", "TabItem", "CheckBox"], where = "page", nth = 0 } = {}) => {
     const t = await tree();
     const all = scope(t).filter((e) => type.includes(e.type) && seen(e) && area[where](t, e));
-    return (all.filter((e) => e.name === name)[n] ?? all.filter((e) => named(e, name))[n]) || null;
+    return (all.filter((e) => e.name === name)[nth] ?? all.filter((e) => named(e, name))[nth]) || null;
   };
   const list = async (name) => scope(await tree()).find((e) => e.type === "List" && e.name === name);
   const words = (e) => {
@@ -126,6 +126,16 @@ export async function launch(exe, data, env) {
       await app.click(value);
     },
     key: (k) => send("key", KEYS[k], ["Delete", "ArrowDown", "ArrowUp"].includes(k) ? 1 : 0),
+    /** Run something while Shift is held down. */
+    shift: async (f) => {
+      await send("hold", 16, 1);
+      try {
+        await f();
+        await sleep(200); // the click is only posted; the window must still see Shift when it gets there
+      } finally {
+        await send("hold", 16, 0);
+      }
+    },
     drop: async (paths) => void child.stdin.write(paths.join("\t") + "\n"),
     see: (s, ms) => until(async () => (await text()).includes(s), `text "${s}"`, ms),
     idle: async (ms = 30000) => {

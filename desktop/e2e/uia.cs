@@ -71,6 +71,10 @@ public static class Uia {
             e.Cached.HasKeyboardFocus ? "true" : "false", o.X, o.Y, r.IsEmpty ? 0 : (int)r.Width, r.IsEmpty ? 0 : (int)r.Height);
         foreach (AutomationElement c in e.CachedChildren) Walk(c, id, b);
     }
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool on);
+    [DllImport("user32.dll")] static extern bool GetKeyboardState(byte[] k);
+    [DllImport("user32.dll")] static extern bool SetKeyboardState(byte[] k);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     static IntPtr L(int x, int y) { return (IntPtr)((y << 16) | (x & 0xffff)); }
     static string Do(string[] a) {
         switch (a[0]) {
@@ -100,6 +104,20 @@ public static class Uia {
                 uint vk = uint.Parse(a[1]), sc = MapVirtualKey(vk, 0), ext = a[2] == "1" ? 1u << 24 : 0;
                 PostMessage(win, 0x100, (IntPtr)vk, (IntPtr)(int)(1 | sc << 16 | ext));
                 PostMessage(win, 0x101, (IntPtr)vk, (IntPtr)(int)(1 | sc << 16 | ext | 0xC0000000));
+                return "true";
+            }
+            case "hold": {  // virtual key, 1 = down: shares the key state with the window's thread until it is released, without touching the real keyboard
+                uint pid, vk = uint.Parse(a[1]), sc = MapVirtualKey(vk, 0), t = GetWindowThreadProcessId(win, out pid), me = GetCurrentThreadId();
+                bool down = a[2] == "1";
+                if (down && !AttachThreadInput(me, t, true)) throw new Exception("no shared input");
+                var k = new byte[256];
+                GetKeyboardState(k);
+                k[vk] = (byte)(down ? 0x80 : 0);
+                if (vk == 0x10) k[0xA0] = k[vk];
+                SetKeyboardState(k);
+                PostMessage(win, down ? 0x100u : 0x101u, (IntPtr)vk, (IntPtr)(int)(1 | sc << 16 | (down ? 0 : 0xC0000000)));
+                Thread.Sleep(80);
+                if (!down) AttachThreadInput(me, t, false);
                 return "true";
             }
             case "set": ((ValuePattern)last[int.Parse(a[1])].GetCurrentPattern(ValuePattern.Pattern)).SetValue(a.Length > 2 ? a[2] : ""); return "true";

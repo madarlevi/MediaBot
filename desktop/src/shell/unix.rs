@@ -42,6 +42,9 @@ pub fn single_instance(dir: &Path) -> Option<File> {
     Some(lock)
 }
 pub fn mark(_: &Window, _: &Path) {}
+pub fn stay_behind() -> impl Fn() {
+    || {}
+}
 pub fn place(_: &Window) {}
 pub fn partly_off_screen(_: &Window) -> bool {
     false

@@ -403,7 +403,13 @@ fn sample(kind: Kind) -> (MediaFile, MatchInfo, MediaInfo) {
     )
 }
 /// Live preview in the format editor: uses the selected file, or a built-in sample.
-pub fn format_check(s: &App, format: String, kind: Kind, file: Option<MediaFile>, info: Option<MatchInfo>) -> R<String> {
+pub fn format_check(
+    s: &App,
+    format: String,
+    kind: Kind,
+    file: Option<MediaFile>,
+    info: Option<MatchInfo>,
+) -> R<String> {
     let t = template::compile(&format)?;
     Ok(match (file, info) {
         (Some(f), Some(i)) if i.kind == kind => {
@@ -426,13 +432,7 @@ pub fn list_render(format: String, from: u32, to: u32) -> R<Vec<String>> {
         .collect::<mediabot_core::Result<_>>()?)
 }
 
-pub async fn execute(
-    h: Ctx,
-    job: String,
-    action: Action,
-    items: Vec<Item>,
-    skip_conflicts: bool,
-) -> R<ops::Report> {
+pub async fn execute(h: Ctx, job: String, action: Action, items: Vec<Item>, skip_conflicts: bool) -> R<ops::Report> {
     let rep = reporter(&h, &job);
     blocking(&h, move |s| {
         let j = s.job(&job);

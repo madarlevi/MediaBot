@@ -1,4 +1,4 @@
-// Synthetic TMDB + OpenSubtitles server for end-to-end tests. Shapes follow the public API docs; nothing here is real service data.
+// Synthetic TMDB, TheTVDB and OpenSubtitles server for end-to-end tests. Shapes follow the public API docs; nothing here is real service data.
 import http from "node:http";
 const M = [
   [27205, "Eredet", "Inception", 2010, "Christopher Nolan"],
@@ -82,6 +82,7 @@ export function start(port = 0) {
         const n = norm(g("query"));
         return a.filter(Boolean).some((x) => norm(x).includes(n) || n.includes(norm(x)));
       };
+      if (p === "/3/find/tt0133093") return send(200, { movie_results: [mv(M[1])], tv_results: [] });
       if (p === "/3/configuration") return send(200, { images: {} });
       if (p === "/3/search/movie")
         return send(200, {
@@ -129,6 +130,54 @@ export function start(port = 0) {
               })),
             })
           : send(404, {});
+      }
+      return send(404, {});
+    }
+    if (p.startsWith("/tvdb/")) {
+      const path = p.slice(5),
+        ok = (data) => send(200, { status: "success", data });
+      if (path === "/login")
+        return JSON.parse(body).apikey === "tvdb-key" ? ok({ token: "tv-tok" }) : send(401, { message: "InvalidAPIKey" });
+      if (q.headers.authorization !== "Bearer tv-tok") return send(401, { message: "Unauthorized" });
+      // ids are 70,000 (series) and 90,000 (films) above the TMDB ones, so a mix-up shows
+      const rec = (x, movie) => ({
+        id: x[0] + (movie ? 90000 : 70000),
+        name: x[2],
+        year: String(x[3]),
+        overview: `TVDB: ${x[2]}`,
+        remoteIds: [{ id: String(x[0]), sourceName: "TheMovieDB.com" }],
+        translations: { nameTranslations: [{ language: "hun", name: x[1] }] },
+      });
+      if (path === "/search") {
+        const n = norm(g("query")),
+          movie = g("type") === "movie";
+        return ok(
+          (movie ? M : T)
+            .filter((x) => [x[1], x[2]].some((y) => norm(y).includes(n) || n.includes(norm(y))))
+            .filter((x) => !g("year") || +g("year") === x[3])
+            .map((x) => ({
+              ...rec(x, movie),
+              id: undefined,
+              tvdb_id: String(rec(x, movie).id),
+              country: movie ? undefined : { US: "usa", GB: "gbr" }[x[4]],
+              translations: { hun: x[1], eng: x[2] },
+            })),
+        );
+      }
+      let m;
+      if ((m = /^\/search\/remoteid\/(tt\d+)$/.exec(path)))
+        return ok(m[1] === "tt0303461" ? [{ series: rec(T.find((x) => x[0] === 1437)) }] : []);
+      if ((m = /^\/(series|movies)\/(\d+)\/(extended|episodes)(.*)$/.exec(path))) {
+        const movie = m[1] === "movies",
+          x = (movie ? M : T).find((y) => rec(y, movie).id === +m[2]);
+        if (!x) return send(404, { message: "Not found" });
+        if (m[3] === "extended") return ok(rec(x, movie));
+        const titles = m[4].endsWith("/hun") ? (x[6] ?? []) : x[5];
+        return ok({
+          episodes: [1, 2].flatMap((s) =>
+            titles.map((name, i) => ({ seasonNumber: s, number: i + 1, name, aired: `200${7 + s}-01-2${i}` })),
+          ),
+        });
       }
       return send(404, {});
     }

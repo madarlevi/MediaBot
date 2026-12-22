@@ -5,7 +5,10 @@ use crate::{
     logic::*,
     ListRow, MainWindow, MenuRow, Pair, TableRow, Toast,
 };
-use mediabot_core::{model::Progress, ops::Action};
+use mediabot_core::{
+    model::{Progress, Source},
+    ops::Action,
+};
 use slint::{ComponentHandle, Global, Model, ModelNotify, ModelRc, ModelTracker, SharedString, Timer, VecModel};
 use std::{
     cell::{Cell, RefCell},
@@ -103,6 +106,10 @@ pub struct Win {
     pub tools: RefCell<crate::tools::State>,
     pub m: Models,
     posters: RefCell<HashMap<String, Option<slint::Image>>>,
+    /// Shift is held down.
+    pub shift: Cell<bool>,
+    /// Kept open: on Linux the copied text is gone with it.
+    clipboard: RefCell<Option<arboard::Clipboard>>,
     save: Timer,
     dropped: (RefCell<Vec<PathBuf>>, Timer),
 }
@@ -116,6 +123,10 @@ pub fn pairs(v: Vec<(String, String)>) -> ModelRc<Pair> {
 pub const ACTIONS: [Action; 4] = [Action::Rename, Action::Move, Action::Copy, Action::Hardlink];
 pub fn action_key(a: Action) -> &'static str {
     ["act_rename", "act_move", "act_copy", "act_hardlink"][ACTIONS.iter().position(|x| *x == a).unwrap()]
+}
+pub const SOURCES: [Source; 2] = [Source::Tmdb, Source::Tvdb];
+pub fn source_index(s: Source) -> i32 {
+    (s == Source::Tvdb) as i32
 }
 pub fn lang_index(code: &str) -> i32 {
     LANGS.iter().position(|l| l.0 == code).unwrap_or(0) as i32
@@ -175,12 +186,15 @@ impl Win {
             tools: Default::default(),
             m,
             posters: Default::default(),
+            shift: Default::default(),
+            clipboard: Default::default(),
             save: Timer::default(),
             dropped: Default::default(),
         });
         WIN.with(|x| *x.borrow_mut() = Some(me.clone()));
         me.connect();
         me.tools.borrow_mut().ep_lang = lang_index(&me.settings().meta_lang);
+        me.tools.borrow_mut().ep_source = source_index(me.ctx.app.usable(me.settings().tv_source));
         me.refresh_secrets();
         me.refresh_all();
         if !commands::interrupted(&me.ctx.app).is_empty() {
@@ -217,6 +231,13 @@ impl Win {
         s.set_fil_media(self.m.media.clone().into());
         s.set_lst_rows(self.m.list.clone().into());
         s.set_langs(strings(LANGS.iter().map(|l| l.1)));
+        s.set_sources(strings(SOURCES.map(|s| s.name())));
+        #[cfg(not(windows))]
+        {
+            let c = crate::C::get(&self.w);
+            c.set_ui("sans-serif".into());
+            c.set_mono("monospace".into());
+        }
         s.set_version(env!("CARGO_PKG_VERSION").into());
         let texts = Texts::load();
         crate::T::get(&self.w).on_get(move |k, l| {
@@ -417,6 +438,7 @@ impl Win {
             "network" => self.tf("e_network", &[("m", m)]),
             "nothingToDo" => self.t("e_nothingToDo"),
             "nothingToUndo" => self.t("e_nothingToUndo"),
+            "badId" => self.t("e_badId"),
             "conflicts" => self.t("e_conflicts"),
             "cancelled" => self.t("cancelled"),
             _ => m,
@@ -448,7 +470,14 @@ impl Win {
         self.s().set_dlg(dlg.into());
     }
     pub fn copy(self: &Rc<Self>, text: String) {
-        match arboard::Clipboard::new().and_then(|mut c| c.set_text(text)) {
+        let mut c = self.clipboard.borrow_mut();
+        let put = || {
+            if c.is_none() {
+                *c = Some(arboard::Clipboard::new()?);
+            }
+            c.as_mut().unwrap().set_text(text)
+        };
+        match { put }() {
             Ok(()) => self.toast(self.t("copied"), false),
             Err(e) => self.toast(e.to_string(), true),
         }
@@ -493,9 +522,9 @@ impl Win {
         Self::go(async move {
             let key = path.clone();
             let get = back!(me, |c| async {
-                let jpeg = c.app.tmdb()?.poster(&path).await?;
+                let jpeg = commands::poster(&c.app, path).await?;
                 let i = image::load_from_memory(&jpeg).map_err(|e| mediabot_core::Error::Other(e.to_string()))?;
-                Ok(i.into_rgb8())
+                Ok(if i.width() > 200 { i.thumbnail(154, 231) } else { i }.into_rgb8())
             });
             if let Ok(i) = me.call(get).await {
                 let b = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(&i, i.width(), i.height());
@@ -729,7 +758,9 @@ impl Win {
             "ui" => self.update(|s| s.ui = if i == 1 { "en" } else { "hu" }.into()),
             "meta" => self.update(|s| s.meta_lang = lang),
             "action" => self.update(|s| s.action = ACTIONS[i as usize]),
-            "ep-season" | "ep-lang" | "sub-lang" => self.pick_tools(name, i),
+            "movie-source" => self.update(|s| s.movie_source = SOURCES[i as usize]),
+            "tv-source" => self.update(|s| s.tv_source = SOURCES[i as usize]),
+            "ep-season" | "ep-lang" | "ep-source" | "sub-lang" => self.pick_tools(name, i),
             _ => self.pick_rename(name, i, lang),
         }
     }

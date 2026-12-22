@@ -1,4 +1,4 @@
-//! Windows details: data folder, one running copy, window position.
+//! Windows details: one running copy, window position, Explorer.
 use crate::ui;
 use slint::{winit_030::WinitWindowAccessor, Window};
 use std::path::{Path, PathBuf};
@@ -22,16 +22,7 @@ fn wide(s: &str) -> Vec<u16> {
 pub fn error(text: &str) {
     unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("MediaBot").as_ptr(), MB_ICONERROR) };
 }
-/// The folder of a test run, `data` beside the program when a `portable.txt` lies next to it, or the user's
-/// profile. Stored keys stay in Windows Credential Manager in portable mode.
-pub fn data_folder() -> Option<PathBuf> {
-    if let Some(d) = std::env::var_os("MEDIABOT_DATA") {
-        return Some(d.into());
-    }
-    let exe = std::env::current_exe().ok()?;
-    if exe.with_file_name("portable.txt").is_file() {
-        return Some(exe.with_file_name("data"));
-    }
+pub fn profile() -> Option<PathBuf> {
     Some(PathBuf::from(std::env::var_os("APPDATA")?).join("app.mediabot.desktop"))
 }
 /// Same folder, same name; copies with their own data folder may run side by side.
@@ -117,20 +108,11 @@ pub fn partly_off_screen(w: &Window) -> bool {
         r.left < s.left || r.top < s.top || r.right > s.right || r.bottom > s.bottom
     }
 }
-/// End-to-end tests cannot drag files from Explorer, so in test mode lines on standard input stand in for a drop:
-/// paths separated by tabs.
-pub fn test_input() {
-    if std::env::var_os("MEDIABOT_DATA").is_none() {
-        return;
-    }
-    std::thread::spawn(|| {
-        for line in std::io::stdin().lines().map_while(Result::ok) {
-            let paths: Vec<PathBuf> = line.split('\t').map(PathBuf::from).collect();
-            let _ = slint::invoke_from_event_loop(move || {
-                if let Some(w) = ui::win() {
-                    w.drop_files(paths)
-                }
-            });
-        }
-    });
+pub fn open_url(url: &str) -> std::io::Result<()> {
+    std::process::Command::new("explorer").arg(url).spawn().map(|_| ())
+}
+pub fn show_in_folder(p: &Path) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    let p = p.to_string_lossy().replace('/', "\\");
+    std::process::Command::new("explorer").raw_arg(format!("/select,\"{p}\"")).spawn().map(|_| ())
 }

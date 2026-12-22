@@ -1,5 +1,6 @@
 use mediabot_core::{
-    db::Db, media::MediaInfo, opensubtitles::OpenSubtitles, ops, tmdb::Tmdb, CancellationToken, Error, Result,
+    db::Db, media::MediaInfo, model::Source, opensubtitles::OpenSubtitles, ops, provider::Provider, tmdb::Tmdb,
+    tvdb::Tvdb, CancellationToken, Error, Result,
 };
 use std::{
     collections::HashMap,
@@ -7,7 +8,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-pub const SECRETS: &[&str] = &["tmdbKey", "osKey", "osUser", "osPass"];
+pub const SECRETS: &[&str] = &["tmdbKey", "tvdbKey", "tvdbPin", "osKey", "osUser", "osPass"];
 const SERVICE: &str = "MediaBot";
 
 pub struct App {
@@ -16,8 +17,9 @@ pub struct App {
     pub probes: Mutex<HashMap<String, MediaInfo>>,
     pub interrupted: Vec<i64>,
     tmdb: Mutex<Option<Arc<Tmdb>>>,
+    tvdb: Mutex<Option<Arc<Tvdb>>>,
     os: Mutex<Option<Arc<OpenSubtitles>>>,
-    /// Set in portable/test mode (MEDIABOT_DATA): the Windows credential store is not touched.
+    /// Set in portable/test mode (MEDIABOT_DATA): the system's password store is not touched.
     memory: Option<Mutex<HashMap<String, String>>>,
 }
 
@@ -41,6 +43,7 @@ impl App {
             probes: Default::default(),
             interrupted,
             tmdb: Default::default(),
+            tvdb: Default::default(),
             os: Default::default(),
             memory,
         })
@@ -73,6 +76,7 @@ impl App {
             }
         }
         *self.tmdb.lock().unwrap() = None;
+        *self.tvdb.lock().unwrap() = None;
         *self.os.lock().unwrap() = None;
         Ok(())
     }
@@ -86,6 +90,34 @@ impl App {
             )?))
         }
         Ok(t.clone().unwrap())
+    }
+    pub fn tvdb(&self) -> Result<Arc<Tvdb>> {
+        let mut t = self.tvdb.lock().unwrap();
+        if t.is_none() {
+            *t = Some(Arc::new(Tvdb::new(
+                &self.secret("tvdbKey"),
+                &self.secret("tvdbPin"),
+                self.db.clone(),
+                self.test_url("MEDIABOT_TVDB_URL").as_deref(),
+            )?))
+        }
+        Ok(t.clone().unwrap())
+    }
+    pub fn provider(&self, s: Source) -> Result<Provider> {
+        Ok(match s {
+            Source::Tmdb => Provider::Tmdb(self.tmdb()?),
+            Source::Tvdb => Provider::Tvdb(self.tvdb()?),
+        })
+    }
+    /// The preferred service, or the other one when only that has a key.
+    pub fn usable(&self, want: Source) -> Source {
+        let other = if want == Source::Tmdb { Source::Tvdb } else { Source::Tmdb };
+        let has = |s| !self.secret(if s == Source::Tmdb { "tmdbKey" } else { "tvdbKey" }).is_empty();
+        if !has(want) && has(other) {
+            other
+        } else {
+            want
+        }
     }
     pub fn os(&self) -> Result<Arc<OpenSubtitles>> {
         let mut t = self.os.lock().unwrap();

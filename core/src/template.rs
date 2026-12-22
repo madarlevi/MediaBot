@@ -38,10 +38,13 @@ pub const VARIABLES: &[&str] = &[
     "certification",
     "runtime",
     "tmdbid",
+    "tvdbid",
     "imdbid",
     "vf",
     "vc",
     "ac",
+    "channels",
+    "audio",
     "source",
     "group",
     "resolution",
@@ -278,8 +281,8 @@ pub fn clean_segment(s: &str) -> String {
     if reserved {
         s.insert(base.len(), '_');
     }
-    // leave room for ".hu.forced.srt" inside the 255 UTF-16 unit limit
-    while s.encode_utf16().count() > 230 {
+    // leave room for ".hu.forced.srt" inside the limit: 255 UTF-16 units on Windows, 255 bytes elsewhere
+    while (if cfg!(windows) { s.encode_utf16().count() } else { s.len() }) > 230 {
         s.pop();
     }
     s.trim_end_matches(['.', ' ']).to_string()
@@ -323,6 +326,8 @@ pub fn vars(f: &MediaFile, m: Option<&MatchInfo>, probe: Option<&crate::media::M
         "ac",
         probe.and_then(|x| x.audio_codec.clone()).map(|c| c.to_uppercase()).or(p.acodec.clone()).unwrap_or_default(),
     );
+    set("channels", probe.and_then(|x| x.channel_layout()).unwrap_or_default());
+    set("audio", probe.map(|x| x.audio_tags()).unwrap_or_default());
     set("resolution", probe.and_then(|x| Some(format!("{}x{}", x.width?, x.height?))).unwrap_or_default());
     let (name, year) = m.map(|m| (m.name.clone(), m.year)).unwrap_or((p.title.clone(), p.year));
     let y = year.map(|y| y.to_string()).unwrap_or_default();
@@ -337,7 +342,9 @@ pub fn vars(f: &MediaFile, m: Option<&MatchInfo>, probe: Option<&crate::media::M
         set("rating", if m.rating > 0.0 { format!("{:.1}", m.rating) } else { String::new() });
         set("certification", m.certification.clone().unwrap_or_default());
         set("runtime", m.runtime.filter(|r| *r > 0).map(|r| r.to_string()).unwrap_or_default());
-        set("tmdbid", m.tmdb_id.to_string());
+        let id = |x: Option<u64>| x.map(|x| x.to_string()).unwrap_or_default();
+        set("tmdbid", id(m.tmdb_id));
+        set("tvdbid", id(m.tvdb_id));
         set("imdbid", m.imdb_id.clone().unwrap_or_default());
     }
     let (season, eps, title, airdate) = match m {

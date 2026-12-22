@@ -36,6 +36,29 @@ impl MediaInfo {
     }
 }
 
+impl MediaInfo {
+    /// "5.1" and the like, as in release names.
+    pub fn channel_layout(&self) -> Option<String> {
+        Some(match self.audio_channels? {
+            0 => return None,
+            1 => "1.0".into(),
+            2 => "2.0".into(),
+            n => format!("{}.1", n - 1),
+        })
+    }
+    /// Languages of the sound tracks as in release names, e.g. "HUN.ENG"; unknown ones are left out.
+    pub fn audio_tags(&self) -> String {
+        let mut v: Vec<String> = vec![];
+        for l in &self.audio_languages {
+            let l = l.to_uppercase();
+            if l != "UND" && !l.is_empty() && !v.contains(&l) {
+                v.push(l)
+            }
+        }
+        v.join(".")
+    }
+}
+
 pub fn parse(json: &str) -> Result<MediaInfo> {
     let v: serde_json::Value = serde_json::from_str(json)?;
     let num = |x: &serde_json::Value| x.as_str().and_then(|s| s.parse::<f64>().ok());
@@ -115,6 +138,7 @@ mod tests {
             (m.video_format().as_deref(), m.audio_languages[0].as_str(), m.subtitle_languages.len()),
             (Some("1080p"), "hun", 1)
         );
+        assert_eq!((m.channel_layout().as_deref(), m.audio_tags().as_str()), (Some("5.1"), "HUN"));
         assert!((m.fps.unwrap() - 23.976).abs() < 0.01);
     }
 }

@@ -2,6 +2,8 @@ import { ListView } from "std-widgets.slint";
 import { Ico } from "icons.slint";
 
 export global C {
+    in property <string> ui: "Segoe UI";
+    in property <string> mono: "Cascadia Mono";
     out property <color> base: #383b3e;
     out property <color> deep: #2d2f31;
     out property <color> head: #2b2c2e;
@@ -241,7 +243,7 @@ export component Chip inherits ButtonFace {
         padding-left: 10px;
         padding-right: 10px;
         spacing: 6px;
-        Caption { text: root.text; color: #6cb2e4; font-family: "Cascadia Mono"; font-size: 12px; }
+        Caption { text: root.text; color: #6cb2e4; font-family: C.mono; font-size: 12px; }
         Caption { text: root.note; color: C.dim; font-size: 11px; }
     }
 }
@@ -307,7 +309,7 @@ export component Field inherits Rectangle {
                 read-only: root.read-only;
                 input-type: root.password ? InputType.password : InputType.text;
                 font-size: root.size;
-                font-family: root.mono ? "Cascadia Mono" : "Segoe UI";
+                font-family: root.mono ? C.mono : C.ui;
                 color: C.ink;
                 selection-background-color: #37709a;
                 selection-foreground-color: white;
@@ -609,8 +611,8 @@ export component List inherits Rectangle {
                         }
                         if r.sub2 != "": Txt { text: r.sub2; font-size: r.pair ? 13px : 12px; opacity: r.pair ? 1 : 0.7; color: r.sel ? white : C.ink; min-width: 0; }
                     }
-                    if r.right != "": Txt { text: r.right; font-family: r.mono ? "Cascadia Mono" : "Segoe UI"; font-size: r.mono ? 12px : 13px; color: r.sel ? #dfeaf2 : r.mono ? C.ink : C.dim; max-width: root.width * 45%; }
-                    if r.right-bad != "": Txt { text: r.right-bad; font-family: r.mono ? "Cascadia Mono" : "Segoe UI"; font-size: 12px; color: C.bad; max-width: root.width * 45%; }
+                    if r.right != "": Txt { text: r.right; font-family: r.mono ? C.mono : C.ui; font-size: r.mono ? 12px : 13px; color: r.sel ? #dfeaf2 : r.mono ? C.ink : C.dim; max-width: root.width * 45%; }
+                    if r.right-bad != "": Txt { text: r.right-bad; font-family: r.mono ? C.mono : C.ui; font-size: 12px; color: C.bad; max-width: root.width * 45%; }
                     if r.pct != "": Txt { text: r.pct; font-size: 11px; color: r.sel ? #dfeaf2 : C.dim; overflow: clip; }
                     if r.badge != "": VerticalLayout {
                         alignment: center;

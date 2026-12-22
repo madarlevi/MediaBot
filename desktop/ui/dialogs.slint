@@ -5,7 +5,7 @@ component Gap inherits Rectangle { horizontal-stretch: 1; min-width: 0; }
 
 /// Choose the right title: for ambiguous results and for manual correction.
 export component MatchDialog inherits Dialog {
-    title: "TMDB";
+    title: S.sources[S.dm-source];
     icon: "find";
     w: 620px;
     h: 640px;
@@ -13,7 +13,7 @@ export component MatchDialog inherits Dialog {
     VerticalLayout {
         vertical-stretch: 0;
         spacing: 2px;
-        if !S.dm-manual: Caption { text: T.t("unableIdentify"); }
+        if S.dm-note != "": Caption { text: S.dm-note; }
         for f in S.dm-files: HorizontalLayout {
             alignment: start;
             Caption { text: "• " + f.a; }
@@ -24,9 +24,17 @@ export component MatchDialog inherits Dialog {
     HorizontalLayout {
         vertical-stretch: 0;
         spacing: 8px;
+        Select { label: T.t("service"); name: "dm-source"; options: S.sources; index: S.dm-source; }
         Select { label: T.t("mode"); name: "dm-kind"; options: [T.t("movie"), T.t("episode")]; index: S.dm-kind; }
-        q := Field { label: T.t("title"); text <=> S.dm-q; enter: "d-search"; }
+        q := Field { label: T.t("title"); text <=> S.dm-q; name: "dm-q"; enter: "d-search-title"; }
         Btn { icon: S.dm-busy ? "busy" : "find"; text: T.t("search"); act: "d-search"; }
+    }
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: 8px;
+        Caption { text: T.t("idLabel") + ":"; }
+        Field { label: T.t("idLabel"); placeholder: "603 / tt0133093 / https://…"; text <=> S.dm-id; enter: "d-search-id"; }
+        Caption { text: T.t("idHint"); color: C.dim; }
     }
     if S.dm-show-eps: HorizontalLayout {
         vertical-stretch: 0;
@@ -58,7 +66,7 @@ export component MatchDialog inherits Dialog {
 }
 /// Several shows with one name on the Episodes page.
 export component FoundDialog inherits Dialog {
-    title: "TMDB";
+    title: S.sources[S.ep-source];
     icon: "find";
     w: 520px;
     h: 560px;
@@ -90,11 +98,20 @@ export component FormatDialog inherits Dialog {
         }
     }
     f := Field { label: T.t("format"); mono: true; size: 14px; height: 37px; text <=> S.df-text; name: "df"; }
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: 8px;
+        Caption { text: T.t("myFormats") + ":"; }
+        Select { label: T.t("myFormats"); name: "df-saved"; options: S.df-saved; index: S.df-saved-at; }
+        Field { label: T.t("formatName"); placeholder: T.t("formatName"); text <=> S.df-name; enter: "f-save"; }
+        Btn { icon: "save"; text: T.t("saveFormat"); enabled: S.df-ok && S.df-name != ""; act: "f-save"; }
+        Btn { icon: "remove"; title: T.t("deleteFormat"); enabled: S.df-saved-at > 0; act: "f-delete"; }
+    }
     VerticalLayout {
         vertical-stretch: 0;
         Hint { text: T.t("syntaxHelp"); }
         Hint {
-            font-family: "Cascadia Mono";
+            font-family: C.mono;
             text: ".space('.') .ascii() .upper() .lower() .pad(2) .replace('a','b') .colon(' - ') .truncate(40)\n.default('x') .sort() .first()";
         }
     }
@@ -118,7 +135,7 @@ export component FormatDialog inherits Dialog {
                         padding-left: 8px;
                         padding-right: 8px;
                         spacing: 12px;
-                        Txt { text: x.a; color: #6cb2e4; font-family: "Cascadia Mono"; font-size: 12px; horizontal-stretch: 1; preferred-width: 10px; min-width: 0; }
+                        Txt { text: x.a; color: #6cb2e4; font-family: C.mono; font-size: 12px; horizontal-stretch: 1; preferred-width: 10px; min-width: 0; }
                         Txt { text: "… " + x.b; horizontal-stretch: 1; preferred-width: 10px; min-width: 0; }
                     }
                 }
@@ -250,6 +267,7 @@ export component PresetDialog inherits Dialog {
                 spacing: 12px;
                 Labeled { text: T.t("mode"); preferred-width: 10px; Select { label: T.t("mode"); name: "dp-mode"; stretch: true; options: [T.t("automatic"), T.t("movie"), T.t("episode")]; index: S.dp-mode; } }
                 Labeled { text: T.t("defaultAction"); preferred-width: 10px; Select { label: T.t("defaultAction"); name: "dp-action"; stretch: true; options: S.actions; index: S.dp-action; } }
+                Labeled { text: T.t("service"); preferred-width: 10px; Select { label: T.t("service"); name: "dp-source"; stretch: true; options: [T.t("fromSettings"), S.sources[0], S.sources[1]]; index: S.dp-source; } }
                 Labeled { text: T.t("language"); preferred-width: 10px; Select { label: T.t("language"); name: "dp-lang"; stretch: true; options: S.langs; index: S.dp-lang; } }
             }
             if S.dp-has: Labeled { text: T.t("destination"); hint: T.t("destHint"); Field { label: T.t("destination"); text <=> S.dp-dest; name: "dp"; } }

@@ -28,6 +28,7 @@ const ALGO_NAMES: [&str; 4] = ["sfv", "md5", "sha1", "sha256"];
 pub struct State {
     // episodes
     pub ep_lang: i32,
+    pub ep_source: i32,
     shows: Vec<EpisodeList>,
     show: usize,
     season: Option<u32>,
@@ -270,6 +271,7 @@ impl Win {
             let at = st.season.and_then(|x| seasons.iter().position(|y| *y == x));
             s.set_ep_season(at.map_or(0, |i| i as i32 + 1));
             s.set_ep_lang(st.ep_lang);
+            s.set_ep_source(st.ep_source);
             s.set_ep_tab(st.show as i32);
             s.set_ep_tabs(strings(st.shows.iter().map(|l| l.info.name.clone())));
             let on = |e: &EpisodeInfo| st.season.is_none_or(|x| x == e.season);
@@ -285,12 +287,13 @@ impl Win {
             return;
         }
         let (me, lang) = (self.clone(), LANGS[self.tools.borrow().ep_lang as usize].0.to_string());
+        let source = SOURCES[self.tools.borrow().ep_source as usize];
         Win::go(async move {
-            let work = |_| back!(me, |c| commands::search_titles(&c.app, Kind::Episode, q, None, lang));
-            let Some(mut r) = me.job("search", work).await else { return };
+            let work = |_| back!(me, |c| commands::search_titles(&c.app, source, Kind::Episode, q, None, lang));
+            let Some(r) = me.job("search", work).await else { return };
             match r.len() {
                 0 => me.toast(me.t("noResults"), false),
-                1 => me.add_show(r.remove(0).id),
+                1 => me.add_show(&r[0]),
                 n => {
                     {
                         let mut st = me.tools.borrow_mut();
@@ -302,10 +305,11 @@ impl Win {
             }
         })
     }
-    fn add_show(self: &Rc<Self>, id: u64) {
+    fn add_show(self: &Rc<Self>, c: &Candidate) {
+        let (id, source) = (c.id, c.source);
         let (me, lang) = (self.clone(), LANGS[self.tools.borrow().ep_lang as usize].0.to_string());
         Win::go(async move {
-            let work = |_| back!(me, |c| commands::episode_list(&c.app, id, lang, None));
+            let work = |_| back!(me, |c| commands::episode_list(&c.app, source, id, lang));
             let Some(l) = me.job("working", work).await else { return };
             {
                 let mut st = me.tools.borrow_mut();
@@ -323,13 +327,13 @@ impl Win {
         (format!("{name}.txt"), lines.join("\r\n"))
     }
     fn found_pick(self: &Rc<Self>) {
-        let id = {
+        let c = {
             let st = self.tools.borrow();
-            st.found.get(st.found_sel).map(|c| c.id)
+            st.found.get(st.found_sel).cloned()
         };
         self.open("");
-        if let Some(id) = id {
-            self.add_show(id)
+        if let Some(c) = c {
+            self.add_show(&c)
         }
     }
 
@@ -886,6 +890,10 @@ impl Win {
     }
     pub fn pick_tools(self: &Rc<Self>, name: &str, i: i32) {
         match name {
+            "ep-source" => {
+                self.tools.borrow_mut().ep_source = i;
+                self.s().set_ep_source(i)
+            }
             "ep-lang" => {
                 self.tools.borrow_mut().ep_lang = i;
                 self.s().set_ep_lang(i)

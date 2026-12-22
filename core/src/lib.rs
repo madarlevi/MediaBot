@@ -9,11 +9,13 @@ pub mod model;
 pub mod opensubtitles;
 pub mod ops;
 pub mod parse;
+pub mod provider;
 pub mod scan;
 pub mod subs;
 pub mod template;
 pub mod text;
 pub mod tmdb;
+pub mod tvdb;
 
 pub use tokio_util::sync::CancellationToken;
 

@@ -22,6 +22,7 @@ use std::{
 pub struct Matching {
     manual: bool,
     files: Vec<MediaFile>,
+    source: Source,
     kind: Kind,
     list: Vec<Candidate>,
     sel: usize,
@@ -35,6 +36,7 @@ impl Default for Matching {
         Matching {
             manual: false,
             files: vec![],
+            source: Source::Tmdb,
             kind: Kind::Movie,
             list: vec![],
             sel: 0,
@@ -50,6 +52,8 @@ pub struct Format {
     kind: i32,
     texts: [String; 2],
     single: bool,
+    /// Position among the saved formats of this kind.
+    saved: Option<usize>,
     sample: Option<(MediaFile, Option<MatchInfo>)>,
 }
 #[derive(Default)]
@@ -118,10 +122,13 @@ const VARS: &[(&str, &str, &str)] = &[
     ("ac", "AC3", "AC3"),
     ("source", "BluRay", "BluRay"),
     ("group", "kiadócsoport", "release group"),
+    ("channels", "5.1", "5.1"),
+    ("audio", "HUN.ENG", "HUN.ENG"),
     ("resolution", "1920x1080", "1920x1080"),
     ("fn", "eredeti fájlnév", "original file name"),
     ("folder", "forrásmappa", "source folder"),
     ("tmdbid", "TMDB ID", "TMDB ID"),
+    ("tvdbid", "TheTVDB ID", "TheTVDB ID"),
     ("imdbid", "IMDb ID", "IMDb ID"),
     ("lang", "felirat nyelve", "subtitle language"),
 ];
@@ -345,8 +352,12 @@ impl Win {
             ];
             let mut v: Vec<_> =
                 lines.into_iter().filter_map(|(k, x)| Some((self.t(k), x.filter(|x| !x.is_empty())?))).collect();
-            let ids = i.imdb_id.as_ref().map(|x| format!(" / {x}")).unwrap_or_default();
-            v.push(("TMDB / IMDb".into(), format!("{}{ids}", i.tmdb_id)));
+            let ids = [
+                ("TMDB", i.tmdb_id.map(|x| x.to_string())),
+                ("TheTVDB", i.tvdb_id.map(|x| x.to_string())),
+                ("IMDb", i.imdb_id.clone()),
+            ];
+            v.extend(ids.into_iter().filter_map(|(k, x)| Some((k.to_string(), x?))));
             s.set_insp_pairs(pairs(v));
             s.set_insp_poster(self.poster(i.poster.as_deref()));
         }
@@ -483,7 +494,11 @@ impl Win {
     }
 
     // ---- matching
-    fn matching(self: &Rc<Self>, mode: &str, lang: String) {
+    /// `source`: ask only this service. With Shift the title or ID is typed first.
+    fn matching(self: &Rc<Self>, mode: &str, lang: String, source: Option<Source>) {
+        if self.shift.get() {
+            return self.ask_titles(mode, source);
+        }
         let files: Vec<MediaFile> = {
             let st = self.ren.borrow();
             let some = st.sel.set.len() > 1;
@@ -494,10 +509,11 @@ impl Win {
             return;
         }
         let (me, mode) = (self.clone(), mode_of(mode));
+        let prefer = self.preferred();
         Win::go(async move {
             let asked: HashSet<String> = files.iter().map(|f| f.path.clone()).collect();
             let work = |id| {
-                back!(me, |c| async { commands::match_files(c.clone(), &c.app, id, files, mode, lang).await })
+                back!(me, |c| commands::match_files(c, id, files, mode, lang, source, prefer))
             };
             let Some(r) = me.job("matching", work).await else { return };
             let done = r.iter().filter(|r| matches!(r, MatchResult::Matched { .. })).count();
@@ -505,42 +521,72 @@ impl Win {
             {
                 let mut st = me.ren.borrow_mut();
                 apply_results(&mut st.rows, r);
-                st.queue = ambiguous_groups(st.rows.iter().filter(|r| asked.contains(&r.file.path))).into();
+                let used = |k| source.unwrap_or_else(|| me.usable(k));
+                st.queue = questions(st.rows.iter().filter(|r| asked.contains(&r.file.path)), mode, false, used).into();
             }
             me.schedule_preview();
             me.toast(text, false);
             me.next_question();
         })
     }
+    fn preferred(&self) -> [Source; 2] {
+        let s = &self.sh.borrow().settings;
+        [s.movie_source, s.tv_source]
+    }
+    /// Where titles of this kind are looked up now.
+    fn usable(&self, kind: Kind) -> Source {
+        self.ctx.app.usable(self.preferred()[kind_index(kind) as usize])
+    }
+    /// One question per title of the selected files, or of all when none is selected.
+    fn ask_titles(self: &Rc<Self>, mode: &str, source: Option<Source>) {
+        if self.busy() {
+            return;
+        }
+        {
+            let mut st = self.ren.borrow_mut();
+            let on = |i: &usize| st.sel.set.is_empty() || st.sel.set.contains(i);
+            let rows = st.rows.iter().enumerate().filter(|(i, _)| on(i)).map(|(_, r)| r);
+            st.queue = questions(rows, mode_of(mode), true, |k| source.unwrap_or_else(|| self.usable(k))).into();
+        }
+        self.next_question();
+    }
     fn next_question(self: &Rc<Self>) {
         let g = self.ren.borrow().queue.front().cloned();
         match g {
-            Some(g) => self.open_match(false, g.files, g.kind, &g.query, g.candidates),
+            Some(g) => self.open_match(false, g),
             None => self.open(""),
         }
     }
-    fn open_match(self: &Rc<Self>, manual: bool, files: Vec<MediaFile>, kind: Kind, q: &str, list: Vec<Candidate>) {
+    fn open_match(self: &Rc<Self>, manual: bool, g: Group) {
+        let Group { why, source, kind, query: q, files, candidates: list } = g;
         let s = self.s();
         let p = files[0].parsed.clone();
         s.set_dm_manual(manual);
         s.set_dm_files(pairs(files.iter().take(4).map(|f| (f.stem.clone(), format!(".{}", f.ext))).collect()));
         s.set_dm_rest(if files.len() > 4 { format!("… +{}", files.len() - 4).into() } else { "".into() });
         s.set_dm_q(q.into());
+        s.set_dm_id("".into());
+        s.set_dm_note(match why {
+            _ if manual => "".into(),
+            Why::Ambiguous => self.t("unableIdentify").into(),
+            Why::NotFound => self.t("notFoundAsk").into(),
+            Why::Asked => self.t("askTitle").into(),
+        });
         s.set_dm_season(p.season.unwrap_or(1).to_string().into());
         s.set_dm_eps(p.episodes.iter().map(u32::to_string).collect::<Vec<_>>().join(",").into());
         s.set_dm_more(if manual { 0 } else { self.ren.borrow().queue.len() as i32 - 1 });
-        let search = manual && list.is_empty();
+        let search = why == Why::Asked && list.is_empty();
         {
             let mut st = self.ren.borrow_mut();
             let (seq, remember) = (st.mat.seq + 1, self.settings().remember);
-            let searched = !list.is_empty();
-            st.mat = Matching { manual, files, kind, list, sel: 0, remember, searched, busy: false, seq };
+            let searched = !search;
+            st.mat = Matching { manual, files, source, kind, list, sel: 0, remember, searched, busy: false, seq };
         }
         self.show_match();
         self.open(""); // a new question starts with a fresh dialog
         self.open("match");
         if search {
-            self.search_match();
+            self.search_match(false);
         }
     }
     fn episodes_ok(&self) -> bool {
@@ -558,6 +604,7 @@ impl Win {
         let st = self.ren.borrow();
         let m = &st.mat;
         s.set_dm_kind(kind_index(m.kind));
+        s.set_dm_source(source_index(m.source));
         s.set_dm_show_eps(
             m.kind == Kind::Episode && m.files.len() == 1 && m.files[0].parsed.airdate.is_none(),
         );
@@ -567,23 +614,27 @@ impl Win {
         s.set_dm_ok(ok && m.sel < n);
         s.set_dm_reveal(m.sel as i32);
     }
-    fn search_match(self: &Rc<Self>) {
-        let q = self.s().get_dm_q().to_string();
+    fn search_match(self: &Rc<Self>, by_id: bool) {
+        let q = if by_id { self.s().get_dm_id() } else { self.s().get_dm_q() }.to_string();
         if q.trim().is_empty() {
             return;
         }
-        let (seq, kind) = {
+        let (seq, kind, source) = {
             let mut st = self.ren.borrow_mut();
             st.mat.seq += 1;
             st.mat.busy = true;
-            (st.mat.seq, st.mat.kind)
+            (st.mat.seq, st.mat.kind, st.mat.source)
         };
         self.show_match();
         let (me, lang) = (self.clone(), self.settings().meta_lang);
         Win::go(async move {
-            let (t, y) = split_year(&q);
-            let t = t.to_string();
-            let r = me.call(back!(me, |c| commands::search_titles(&c.app, kind, t, y, lang))).await;
+            let r = if by_id {
+                me.call(back!(me, |c| commands::search_id(&c.app, source, kind, q, lang))).await
+            } else {
+                let (t, y) = split_year(&q);
+                let t = t.to_string();
+                me.call(back!(me, |c| commands::search_titles(&c.app, source, kind, t, y, lang))).await
+            };
             if me.ren.borrow().mat.seq != seq {
                 return;
             }
@@ -591,6 +642,10 @@ impl Win {
             match r {
                 Ok(l) => {
                     let mut st = me.ren.borrow_mut();
+                    // a pasted link knows better whether it is a film or a series
+                    if let Some(c) = l.first() {
+                        st.mat.kind = c.kind
+                    }
                     (st.mat.list, st.mat.sel, st.mat.searched) = (l, 0, true);
                 }
                 Err(e) => me.fail(e),
@@ -603,14 +658,14 @@ impl Win {
             return;
         }
         let (season, eps) = (self.s().get_dm_season(), parse_episodes(&self.s().get_dm_eps()));
-        let (id, kind, mut files, remember, manual) = {
+        let (picked, mut files, remember, manual) = {
             let mut st = self.ren.borrow_mut();
             let Some(c) = st.mat.list.get(i) else { return };
-            let id = c.id;
+            let picked = commands::Picked { source: c.source, kind: c.kind, id: c.id };
             st.mat.seq += 1; // a late search result must not reopen this question
-            (id, st.mat.kind, st.mat.files.clone(), st.mat.remember, st.mat.manual)
+            (picked, st.mat.files.clone(), st.mat.remember, st.mat.manual)
         };
-        if let ([f], Kind::Episode) = (&mut files[..], kind) {
+        if let ([f], Kind::Episode) = (&mut files[..], picked.kind) {
             if f.parsed.airdate.is_none() {
                 f.parsed.season = Some(season.trim().parse().unwrap_or(0));
                 f.parsed.episodes = eps;
@@ -619,7 +674,7 @@ impl Win {
         self.close_match(manual);
         let (me, lang) = (self.clone(), self.settings().meta_lang);
         Win::go(async move {
-            let work = |_| back!(me, |c| commands::resolve_match(&c.app, files, kind, id, lang, remember));
+            let work = |_| back!(me, |c| commands::resolve_match(&c.app, files, picked, lang, remember));
             let Some(r) = me.job("matching", work).await else { return };
             let bad = r.iter().find_map(|r| match r {
                 MatchResult::Failed { error, .. } => Some(error.clone()),
@@ -647,12 +702,15 @@ impl Win {
         };
         let Some(r) = rows.first() else { return };
         let kind = r.info.as_ref().map_or(r.file.parsed.kind, |i| i.kind);
-        let list = match &r.result {
+        let candidates = match &r.result {
             Some(MatchResult::Ambiguous { candidates, .. }) => candidates.clone(),
             _ => vec![],
         };
-        let q = r.file.parsed.title.clone();
-        self.open_match(true, rows.into_iter().map(|r| r.file).collect(), kind, &q, list);
+        let known = r.info.as_ref().map(|i| i.source).or(candidates.first().map(|c| c.source));
+        let source = known.unwrap_or_else(|| self.usable(kind));
+        let query = r.file.parsed.title.clone();
+        let files = rows.into_iter().map(|r| r.file).collect();
+        self.open_match(true, Group { why: Why::Asked, source, kind, query, files, candidates });
     }
 
     // ---- format editor
@@ -663,7 +721,7 @@ impl Win {
             let mut st = self.ren.borrow_mut();
             let single = value.is_some();
             let texts = value.map_or([x.movie_format, x.tv_format], |v| [v.clone(), v]);
-            st.fmt = Format { kind, texts, single, sample: sample.map(|r| (r.file, r.info)) };
+            st.fmt = Format { kind, texts, single, saved: None, sample: sample.map(|r| (r.file, r.info)) };
         }
         self.s().set_df_single(self.ren.borrow().fmt.single);
         // lines of variable buttons, filled like words in a paragraph
@@ -700,12 +758,62 @@ impl Win {
         s.set_df_out(r.unwrap_or_else(|e| e).into());
         if all {
             s.set_df_kind(kind);
+            self.show_saved();
             s.set_df_text(text.into());
             let ex = EXAMPLES[kind as usize].iter();
             s.set_df_examples(pairs(
                 ex.map(|f| (f.to_string(), self.render_format(f).unwrap_or_default())).collect(),
             ));
         }
+    }
+    /// Positions in the settings of the saved formats of the kind being edited.
+    fn saved_formats(&self) -> Vec<(usize, NameFormat)> {
+        let kind = self.ren.borrow().fmt.kind;
+        let all = self.settings().formats.into_iter().enumerate();
+        all.filter(|(_, f)| kind_index(f.kind) == kind).collect()
+    }
+    fn show_saved(&self) {
+        let (s, all, at) = (self.s(), self.saved_formats(), self.ren.borrow().fmt.saved);
+        s.set_df_saved(strings(std::iter::once(self.t("pickFormat")).chain(all.iter().map(|f| f.1.name.clone()))));
+        s.set_df_saved_at(at.map_or(0, |i| i as i32 + 1));
+        s.set_df_name(at.map(|i| all[i].1.name.clone()).unwrap_or_default().into());
+    }
+    fn pick_saved(self: &Rc<Self>, i: Option<usize>) {
+        self.ren.borrow_mut().fmt.saved = i;
+        match i.and_then(|i| self.saved_formats().into_iter().nth(i)) {
+            Some((_, f)) => self.set_format(f.format, true),
+            None => self.show_saved(),
+        }
+    }
+    /// Under a new name it is added; under an existing one it takes the place of the old text.
+    fn save_format(self: &Rc<Self>) {
+        let name = self.s().get_df_name().trim().to_string();
+        let (kind, format) = {
+            let f = &self.ren.borrow().fmt;
+            (if f.kind == 0 { Kind::Movie } else { Kind::Episode }, f.texts[f.kind as usize].clone())
+        };
+        if name.is_empty() || self.render_format(&format).is_err() {
+            return;
+        }
+        self.update(|s| match s.formats.iter_mut().find(|f| f.kind == kind && f.name == name) {
+            Some(f) => f.format = format,
+            None => s.formats.push(NameFormat { name: name.clone(), kind, format }),
+        });
+        self.ren.borrow_mut().fmt.saved = self.saved_formats().iter().position(|f| f.1.name == name);
+        self.show_saved();
+        self.toast(self.t("saved"), false);
+    }
+    fn delete_format(self: &Rc<Self>) {
+        let Some(i) = self.ren.borrow().fmt.saved else { return };
+        let Some((at, f)) = self.saved_formats().into_iter().nth(i) else { return };
+        let me = self.clone();
+        Win::go(async move {
+            let q = me.tf("deleteFormatConfirm", &[("n", f.name)]);
+            if me.ask(me.t("deleteFormat"), q, me.t("deleteFormat")).await {
+                me.update(|s| drop(s.formats.remove(at)));
+                me.pick_saved(None);
+            }
+        })
     }
     fn set_format(self: &Rc<Self>, text: String, all: bool) {
         {
@@ -914,6 +1022,7 @@ impl Win {
         s.set_dp_mode(MODES.iter().position(|m| *m == p.mode).unwrap_or(0) as i32);
         s.set_dp_action(ACTIONS.iter().position(|a| *a == p.action).unwrap() as i32);
         s.set_dp_lang(lang_index(&p.lang));
+        s.set_dp_source(p.source.map_or(0, |x| source_index(x) + 1));
     }
     fn change_preset(self: &Rc<Self>, f: impl FnOnce(&mut Preset)) {
         {
@@ -948,7 +1057,7 @@ impl Win {
             s.action = p.action;
             s.meta_lang = p.lang.clone();
         });
-        self.matching(&p.mode, p.lang);
+        self.matching(&p.mode, p.lang, p.source);
     }
 
     fn set_checked(self: &Rc<Self>, rows: &[usize]) {
@@ -1023,7 +1132,7 @@ impl Win {
                 }
                 self.schedule_preview()
             }
-            "match" => self.matching("auto", lang),
+            "match" => self.matching("auto", lang, None),
             "manual" if !self.busy() => self.manual_match(),
             "manual" => {}
             "exec" => self.open_exec(),
@@ -1051,16 +1160,21 @@ impl Win {
                 self.load_history()
             }
             "fetch-menu" => {
-                let go = |mode: &'static str| move |w: &Rc<Win>| w.matching(mode, w.settings().meta_lang);
+                let go = |mode: &'static str, s: Option<Source>| {
+                    move |w: &Rc<Win>| w.matching(mode, w.settings().meta_lang, s)
+                };
                 self.open_menu(
                     vec![
                         Entry::Head(self.t("fetchTitle"), "fetch"),
                         Entry::Group(self.t("smartMode")),
-                        item("match", self.t("automatic"), go("auto")),
+                        item("match", self.t("automatic"), go("auto", None)),
+                        item("find", self.t("titleOrId"), |w| w.ask_titles("auto", None)),
                         Entry::Group(self.t("movieMode")),
-                        item("rename", "TMDB", go("movie")),
+                        item("rename", "TMDB", go("movie", Some(Source::Tmdb))),
+                        item("rename", "TheTVDB", go("movie", Some(Source::Tvdb))),
                         Entry::Group(self.t("episodeMode")),
-                        item("episodes", "TMDB", go("episode")),
+                        item("episodes", "TMDB", go("episode", Some(Source::Tmdb))),
+                        item("episodes", "TheTVDB", go("episode", Some(Source::Tvdb))),
                         Entry::Sep,
                         Entry::Group(self.t("options")),
                         item("edit", self.t("editFormat"), |w| w.act("format", 0)),
@@ -1106,7 +1220,9 @@ impl Win {
                     self.open("")
                 }
             }
-            "d-search" => self.search_match(),
+            "d-search" => self.search_match(!self.s().get_dm_id().trim().is_empty()),
+            "d-search-title" => self.search_match(false),
+            "d-search-id" => self.search_match(true),
             "d-remember" => {
                 self.ren.borrow_mut().mat.remember ^= true;
                 self.show_match()
@@ -1122,13 +1238,18 @@ impl Win {
             "f-close" => self.close_format(),
             "f-use" => self.use_format(),
             "f-kind" => {
-                self.ren.borrow_mut().fmt.kind = arg;
+                {
+                    let f = &mut self.ren.borrow_mut().fmt;
+                    (f.kind, f.saved) = (arg, None);
+                }
                 self.show_format(true)
             }
             "f-example" => {
                 let k = self.ren.borrow().fmt.kind as usize;
                 self.set_format(EXAMPLES[k][arg as usize].into(), true)
             }
+            "f-save" => self.save_format(),
+            "f-delete" => self.delete_format(),
             "d-go" => self.execute(),
             "d-undo" => self.undo(),
             "d-name" => {
@@ -1155,6 +1276,7 @@ impl Win {
                         action: Action::Rename,
                         dest: String::new(),
                         lang,
+                        source: None,
                     });
                     st.preset = st.presets.len() - 1;
                 }
@@ -1291,6 +1413,7 @@ impl Win {
         match name {
             "df" => self.set_format(text.into(), false),
             "dm-eps" => self.show_match(),
+            "dm-q" => self.s().set_dm_id("".into()), // the button searches for what was typed last
             "dh" => self.show_history(),
             "dp" => self.read_preset(),
             _ => {}
@@ -1301,10 +1424,17 @@ impl Win {
             "dm-kind" => {
                 self.ren.borrow_mut().mat.kind = if i == 0 { Kind::Movie } else { Kind::Episode };
                 self.show_match();
-                self.search_match()
+                self.search_match(!self.s().get_dm_id().trim().is_empty())
             }
+            "dm-source" => {
+                self.ren.borrow_mut().mat.source = SOURCES[i as usize];
+                self.show_match();
+                self.search_match(!self.s().get_dm_id().trim().is_empty())
+            }
+            "df-saved" => self.pick_saved((i > 0).then(|| i as usize - 1)),
             "dp-mode" => self.change_preset(|p| p.mode = MODES[i as usize].into()),
             "dp-action" => self.change_preset(|p| p.action = ACTIONS[i as usize]),
+            "dp-source" => self.change_preset(|p| p.source = (i > 0).then(|| SOURCES[i as usize - 1])),
             "dp-lang" => self.change_preset(|p| p.lang = lang),
             _ => {}
         }

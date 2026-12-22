@@ -1,8 +1,9 @@
 //! End-to-end matching against a mock TMDB server.
 use mediabot_core::{
     db::Db,
-    matcher::{self, Mode},
+    matcher::{self, Mode, Services},
     model::*,
+    provider::Provider,
     scan::media_file,
     tmdb::Tmdb,
     CancellationToken, Error,
@@ -17,8 +18,19 @@ use wiremock::{
 fn files(n: &[&str]) -> Vec<MediaFile> {
     n.iter().map(|n| media_file(Path::new(n), 1)).collect()
 }
-async fn run(t: &Tmdb, db: &Db, f: &[MediaFile], lang: &str) -> Result<Vec<MatchResult>, Error> {
-    matcher::match_files(t, db, f, Mode::Auto, lang, &CancellationToken::new(), |_| {}).await
+async fn go(
+    t: &Arc<Tmdb>,
+    db: &Db,
+    f: &[MediaFile],
+    lang: &str,
+    c: &CancellationToken,
+) -> Result<Vec<MatchResult>, Error> {
+    let get = |_| Ok(Provider::Tmdb(t.clone()));
+    let by = Services { movie: Source::Tmdb, tv: Source::Tmdb, strict: false, get: &get };
+    matcher::match_files(&by, db, f, Mode::Auto, lang, c, |_| {}).await
+}
+async fn run(t: &Arc<Tmdb>, db: &Db, f: &[MediaFile], lang: &str) -> Result<Vec<MatchResult>, Error> {
+    go(t, db, f, lang, &CancellationToken::new()).await
 }
 async fn json_at(s: &MockServer, p: &str, q: &[(&str, &str)], v: serde_json::Value) {
     let mut m = Mock::given(method("GET")).and(path(p));
@@ -27,10 +39,10 @@ async fn json_at(s: &MockServer, p: &str, q: &[(&str, &str)], v: serde_json::Val
     }
     m.respond_with(ResponseTemplate::new(200).set_body_json(v)).mount(s).await;
 }
-async fn setup() -> (MockServer, Arc<Db>, Tmdb) {
+async fn setup() -> (MockServer, Arc<Db>, Arc<Tmdb>) {
     let s = MockServer::start().await;
     let db = Arc::new(Db::memory().unwrap());
-    let t = Tmdb::new("k", db.clone(), Some(&s.uri())).unwrap();
+    let t = Arc::new(Tmdb::new("k", db.clone(), Some(&s.uri())).unwrap());
     (s, db, t)
 }
 
@@ -121,7 +133,7 @@ async fn ambiguity_then_confirmation_is_remembered() {
     let f = files(&["Dune.mkv"]);
     let r = run(&t, &db, &f, "en-US").await.unwrap();
     assert!(matches!(&r[0], MatchResult::Ambiguous { candidates, .. } if candidates.len() == 2));
-    db.confirm(&matcher::confirm_key(Kind::Movie, &f[0].parsed), 2).unwrap();
+    db.confirm(&matcher::confirm_key(Kind::Movie, &f[0].parsed), Source::Tmdb, 2).unwrap();
     let r = run(&t, &db, &f, "en-US").await.unwrap();
     assert!(matches!(&r[0], MatchResult::Matched { info, confirmed: true, .. } if info.year == Some(1984)));
 }
@@ -170,5 +182,5 @@ async fn cancellation_and_ten_thousand_files() {
     println!("10000 files matched in {:?}", st.elapsed());
     let c = CancellationToken::new();
     c.cancel();
-    assert!(matches!(matcher::match_files(&t, &db, &f, Mode::Auto, "hu-HU", &c, |_| {}).await, Err(Error::Cancelled)));
+    assert!(matches!(go(&t, &db, &f, "hu-HU", &c).await, Err(Error::Cancelled)));
 }

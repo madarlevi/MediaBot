@@ -9,15 +9,18 @@ use mediabot_core::{
     model::*,
     opensubtitles::{self, SubQuery, SubResult},
     ops::{self, Action, Item},
-    scan, subs, template, Error,
+    provider::Id,
+    scan, subs, template,
+    tvdb::Tvdb,
+    Error,
 };
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
+    sync::Arc,
     time::{Duration, Instant},
 };
-use std::sync::Arc;
 
 #[derive(Debug, Serialize)]
 pub struct CmdError {
@@ -37,6 +40,7 @@ impl From<Error> for CmdError {
                 "conflicts" => "conflicts",
                 "nothingToDo" => "nothingToDo",
                 "nothingToUndo" => "nothingToUndo",
+                "badId" => "badId",
                 _ => "other",
             },
             _ => "other",
@@ -95,6 +99,9 @@ pub fn cancel(s: &App, job: String) {
 pub async fn test_tmdb(s: &App) -> R<()> {
     Ok(s.tmdb()?.test().await?)
 }
+pub async fn test_tvdb(s: &App) -> R<()> {
+    Ok(s.tvdb()?.test().await?)
+}
 pub async fn test_opensubtitles(s: &App) -> R<Option<i64>> {
     Ok(s.os()?.test().await?)
 }
@@ -116,53 +123,66 @@ pub async fn scan_files(h: Ctx, job: String, paths: Vec<PathBuf>, recursive: boo
     })
     .await
 }
+/// `chosen` asks one service only; otherwise `prefer` says where movies and series are looked up.
 pub async fn match_files(
     h: Ctx,
-    s: &App,
     job: String,
     files: Vec<MediaFile>,
     mode: Mode,
     lang: String,
+    chosen: Option<Source>,
+    prefer: [Source; 2],
 ) -> R<Vec<MatchResult>> {
+    let s = &*h.app;
     let j = s.job(&job);
-    let t = s.tmdb()?;
-    Ok(matcher::match_files(&t, &s.db, &files, mode, &lang, &j.token, reporter(&h, &job)).await?)
+    let [movie, tv] = prefer.map(|p| chosen.unwrap_or_else(|| s.usable(p)));
+    let by = matcher::Services { movie, tv, strict: chosen.is_some(), get: &|x| s.provider(x) };
+    Ok(matcher::match_files(&by, &s.db, &files, mode, &lang, &j.token, reporter(&h, &job)).await?)
 }
-pub async fn search_titles(s: &App, kind: Kind, query: String, year: Option<u16>, lang: String) -> R<Vec<Candidate>> {
-    let q = query.trim();
-    // "tmdb:603" or a bare number inside a tmdb link would be ambiguous with titles, so only the prefix is special
-    if let Some(id) = q.strip_prefix("tmdb:").and_then(|x| x.trim().parse::<u64>().ok()) {
-        let t = s.tmdb()?;
-        let i = if kind == Kind::Movie { t.movie(id, &lang).await? } else { t.show(id, &lang).await?.info };
-        return Ok(vec![Candidate {
-            id,
-            kind,
-            name: i.name,
-            original_name: i.original_name,
-            year: i.year,
-            overview: i.overview,
-            poster: i.poster,
-            country: vec![],
-            votes: 0,
-            score: 1.0,
-            aliases: vec![],
-        }]);
+/// By title; an identifier with a prefix or a pasted address also works.
+pub async fn search_titles(
+    s: &App,
+    source: Source,
+    kind: Kind,
+    query: String,
+    year: Option<u16>,
+    lang: String,
+) -> R<Vec<Candidate>> {
+    match Id::parse(&query, false) {
+        Some(id) => find_id(s, source, kind, id, &lang).await,
+        None => Ok(s.provider(source)?.search(kind, query.trim(), year, &lang).await?),
     }
-    Ok(s.tmdb()?.search(kind, q, year, &lang).await?)
+}
+/// By identifier: a number, an IMDb id, or the address of the page.
+pub async fn search_id(s: &App, source: Source, kind: Kind, text: String, lang: String) -> R<Vec<Candidate>> {
+    let id = Id::parse(&text, true).ok_or_else(|| Error::Other("badId".into()))?;
+    find_id(s, source, kind, id, &lang).await
+}
+async fn find_id(s: &App, source: Source, kind: Kind, id: Id, lang: &str) -> R<Vec<Candidate>> {
+    let p = s.provider(id.source().unwrap_or(source))?;
+    Ok(id.find(&p, kind, lang).await?)
+}
+pub async fn poster(s: &App, path: String) -> R<Vec<u8>> {
+    Ok(if Tvdb::is_artwork(&path) { s.tvdb()?.poster(&path).await? } else { s.tmdb()?.poster(&path).await? })
+}
+/// The entry somebody picked for these files.
+pub struct Picked {
+    pub source: Source,
+    pub kind: Kind,
+    pub id: u64,
 }
 pub async fn resolve_match(
     s: &App,
     files: Vec<MediaFile>,
-    kind: Kind,
-    id: u64,
+    p: Picked,
     lang: String,
     remember: bool,
 ) -> R<Vec<MatchResult>> {
     let refs: Vec<&MediaFile> = files.iter().collect();
-    let r = matcher::resolve(&*s.tmdb()?, kind, id, &refs, &lang, 1.0, true).await?;
+    let r = matcher::resolve(&s.provider(p.source)?, p.kind, p.id, &refs, &lang, 1.0, true).await?;
     if remember {
         for f in &files {
-            s.db.confirm(&matcher::confirm_key(kind, &f.parsed), id)?
+            s.db.confirm(&matcher::confirm_key(p.kind, &f.parsed), p.source, p.id)?
         }
     }
     Ok(r)
@@ -172,11 +192,11 @@ pub struct EpisodeList {
     pub info: MatchInfo,
     pub episodes: Vec<EpisodeInfo>,
 }
-pub async fn episode_list(s: &App, id: u64, lang: String, season: Option<u32>) -> R<EpisodeList> {
-    let t = s.tmdb()?;
+pub async fn episode_list(s: &App, source: Source, id: u64, lang: String) -> R<EpisodeList> {
+    let t = s.provider(source)?;
     let show = t.show(id, &lang).await?;
     let mut episodes = vec![];
-    for (n, _) in show.seasons.iter().filter(|x| season.is_none_or(|s| s == x.0)) {
+    for (n, _) in &show.seasons {
         episodes.extend(t.season(id, *n, &lang).await?)
     }
     Ok(EpisodeList { info: show.info, episodes })
@@ -340,8 +360,11 @@ fn sample(kind: Kind) -> (MediaFile, MatchInfo, MediaInfo) {
         1,
     );
     let m = MatchInfo {
+        source: Source::Tmdb,
+        id: if tv { 1437 } else { 19 },
         kind,
-        tmdb_id: if tv { 1437 } else { 19 },
+        tmdb_id: Some(if tv { 1437 } else { 19 }),
+        tvdb_id: Some(if tv { 78874 } else { 230 }),
         imdb_id: Some(if tv { "tt0303461" } else { "tt0017136" }.into()),
         name: if tv { "Firefly" } else { "Metropolis" }.into(),
         original_name: if tv { "Firefly" } else { "Metropolis" }.into(),
@@ -373,6 +396,8 @@ fn sample(kind: Kind) -> (MediaFile, MatchInfo, MediaInfo) {
             height: Some(1080),
             video_codec: Some("h264".into()),
             audio_codec: Some("ac3".into()),
+            audio_channels: Some(6),
+            audio_languages: vec!["hun".into(), "eng".into()],
             ..Default::default()
         },
     )
@@ -455,7 +480,7 @@ pub async fn sub_search(
         query.year = p.year;
         query.query = Some(p.title.clone());
         if let Some(i) = &info {
-            query.tmdb_id = Some(i.tmdb_id);
+            query.tmdb_id = i.tmdb_id;
             query.is_episode = i.kind == Kind::Episode;
             if let Some(e) = i.episodes.first() {
                 query.season = Some(e.season);
@@ -592,25 +617,18 @@ pub fn open_link(which: String) -> R<()> {
     let url = match which.as_str() {
         "tmdbKey" => "https://www.themoviedb.org/settings/api",
         "osKey" => "https://www.opensubtitles.com/en/consumers",
+        "tvdbKey" => "https://www.thetvdb.com/dashboard/account/apikey",
         "tmdb" => "https://www.themoviedb.org",
+        "tvdb" => "https://www.thetvdb.com",
         "source" => "https://github.com/madarlevi/MediaBot",
         _ => return Err(Error::Other("unknown link".into()).into()),
     };
-    std::process::Command::new("explorer").arg(url).spawn().map_err(Error::from)?;
-    Ok(())
+    Ok(crate::shell::open_url(url).map_err(Error::from)?)
 }
 pub fn reveal(path: String) -> R<()> {
     let p = Path::new(&path);
     if !p.exists() || path.contains('"') {
         return Err(Error::Other(format!("{path}: not found")).into());
     }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        std::process::Command::new("explorer")
-            .raw_arg(format!("/select,\"{}\"", path.replace('/', "\\")))
-            .spawn()
-            .map_err(Error::from)?;
-    }
-    Ok(())
+    Ok(crate::shell::show_in_folder(p).map_err(Error::from)?)
 }

@@ -50,6 +50,7 @@ export global S {
     in property <[string]> ep-seasons;
     in property <int> ep-season;
     in property <int> ep-lang;
+    in property <int> ep-source;
     in property <[string]> ep-tabs;
     in property <int> ep-tab;
     in property <[ListRow]> ep-rows;
@@ -87,6 +88,9 @@ export global S {
     // settings
     in property <int> set-tab;
     in property <[string]> langs;
+    in property <[string]> sources;
+    in property <int> set-movie-source;
+    in property <int> set-tv-source;
     in property <[string]> actions;
     in property <int> set-ui;
     in property <int> set-meta;
@@ -98,15 +102,21 @@ export global S {
     in-out property <string> set-movie-dest;
     in-out property <string> set-tv-dest;
     in property <bool> has-tmdb;
+    in property <bool> has-tvdb;
+    in property <bool> has-pin;
     in property <bool> has-os;
     in property <bool> has-user;
     in property <bool> has-pass;
     in-out property <string> k-tmdb;
+    in-out property <string> k-tvdb;
+    in-out property <string> k-pin;
     in-out property <string> k-os;
     in-out property <string> k-user;
     in-out property <string> k-pass;
     in property <string> msg-tmdb;
     in property <bool> ok-tmdb;
+    in property <string> msg-tvdb;
+    in property <bool> ok-tvdb;
     in property <string> msg-os;
     in property <bool> ok-os;
     in property <string> msg-ff;
@@ -122,7 +132,10 @@ export global S {
     in property <[Pair]> dm-files;
     in property <string> dm-rest;
     in property <int> dm-kind;
+    in property <int> dm-source;
+    in property <string> dm-note;
     in-out property <string> dm-q;
+    in-out property <string> dm-id;
     in-out property <string> dm-season;
     in-out property <string> dm-eps;
     in property <bool> dm-show-eps;
@@ -137,6 +150,9 @@ export global S {
     in property <int> df-kind;
     in property <bool> df-single;
     in-out property <string> df-text;
+    in property <[string]> df-saved;
+    in property <int> df-saved-at;
+    in-out property <string> df-name;
     in property <string> df-out;
     in property <bool> df-ok;
     in property <[Pair]> df-examples;
@@ -167,6 +183,7 @@ export global S {
     in property <int> dp-mode;
     in property <int> dp-action;
     in property <int> dp-lang;
+    in property <int> dp-source;
     // name
     in-out property <string> dn-text;
 }

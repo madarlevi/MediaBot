@@ -7,13 +7,16 @@ use crate::{
 use std::{future::Future, rc::Rc};
 
 const TMDB: &[&str] = &["tmdbKey"];
+const TVDB: &[&str] = &["tvdbKey", "tvdbPin"];
 const OS: &[&str] = &["osKey", "osUser", "osPass"];
 
 impl Win {
     pub fn refresh_secrets(self: &Rc<Self>) {
         let p = commands::secrets_present(&self.ctx.app);
         let (s, has) = (self.s(), |k: &str| p.get(k).copied().unwrap_or(false));
-        s.set_setup(!has("tmdbKey"));
+        s.set_setup(!has("tmdbKey") && !has("tvdbKey"));
+        s.set_has_tvdb(has("tvdbKey"));
+        s.set_has_pin(has("tvdbPin"));
         s.set_has_tmdb(has("tmdbKey"));
         s.set_has_os(has("osKey"));
         s.set_has_user(has("osUser"));
@@ -25,6 +28,8 @@ impl Win {
         s.set_action_name(self.t(action_key(x.action)).into());
         s.set_set_ui((x.ui == "en") as i32);
         s.set_set_meta(lang_index(&x.meta_lang));
+        s.set_set_movie_source(source_index(x.movie_source));
+        s.set_set_tv_source(source_index(x.tv_source));
         s.set_set_recursive(x.recursive);
         s.set_set_remember(x.remember);
         s.set_set_action(ACTIONS.iter().position(|a| *a == x.action).unwrap() as i32);
@@ -49,6 +54,8 @@ impl Win {
         s.set_testing(true);
         let typed = |k: &str| match k {
             "tmdbKey" => s.get_k_tmdb(),
+            "tvdbKey" => s.get_k_tvdb(),
+            "tvdbPin" => s.get_k_pin(),
             "osKey" => s.get_k_os(),
             "osUser" => s.get_k_user(),
             _ => s.get_k_pass(),
@@ -81,6 +88,9 @@ impl Win {
         let s = self.s();
         if keys.contains(&"tmdbKey") {
             s.set_k_tmdb("".into());
+        } else if keys.contains(&"tvdbKey") {
+            s.set_k_tvdb("".into());
+            s.set_k_pin("".into());
         } else if !keys.is_empty() {
             s.set_k_os("".into());
             s.set_k_user("".into());
@@ -91,6 +101,10 @@ impl Win {
         let tmdb: fn(&Win, bool, String) = |w, ok, t| {
             w.s().set_ok_tmdb(ok);
             w.s().set_msg_tmdb(t.into())
+        };
+        let tvdb: fn(&Win, bool, String) = |w, ok, t| {
+            w.s().set_ok_tvdb(ok);
+            w.s().set_msg_tvdb(t.into())
         };
         let os: fn(&Win, bool, String) = |w, ok, t| {
             w.s().set_ok_os(ok);
@@ -126,6 +140,10 @@ impl Win {
                 let ok = self.t("connOk");
                 self.test(TMDB, tmdb, back!(self, |c| async { commands::test_tmdb(&c.app).await.map(|_| ok) }))
             }
+            "test-tvdb" => {
+                let ok = self.t("connOk");
+                self.test(TVDB, tvdb, back!(self, |c| async { commands::test_tvdb(&c.app).await.map(|_| ok) }))
+            }
             "test-os" => {
                 let (ok, left) = (self.t("connOk"), self.t("dlLeft"));
                 self.test(
@@ -147,14 +165,17 @@ impl Win {
                 self.test(&[], show, back!(self, |c| commands::test_ffprobe(&c.app)))
             }
             "link" => {
-                let which = ["tmdbKey", "osKey", "tmdb", "source"][arg as usize];
+                let which = ["tmdbKey", "osKey", "tmdb", "source", "tvdbKey", "tvdb"][arg as usize];
                 if let Err(e) = commands::open_link(which.into()) {
                     self.fail(e)
                 }
             }
             "forget" => {
-                let (keys, service, show) =
-                    if arg == 0 { (TMDB, "TMDB", tmdb) } else { (OS, "OpenSubtitles", os) };
+                let (keys, service, show) = match arg {
+                    0 => (TMDB, "TMDB", tmdb),
+                    1 => (OS, "OpenSubtitles", os),
+                    _ => (TVDB, "TheTVDB", tvdb),
+                };
                 let me = self.clone();
                 Win::go(async move {
                     let q = me.tf("removeKeyConfirm", &[("s", service.into())]);

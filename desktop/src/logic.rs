@@ -1,5 +1,9 @@
 //! Window logic without any drawing: rows, selection, settings and formatting.
-use mediabot_core::{matcher::Mode, model::*, ops::Action, ops::Status};
+use mediabot_core::{
+    matcher::{self, Mode},
+    model::*,
+    ops::{key, Action, Status},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -40,6 +44,16 @@ pub struct Preset {
     pub action: Action,
     pub dest: String,
     pub lang: String,
+    /// `None`: the service from the settings
+    #[serde(default)]
+    pub source: Option<Source>,
+}
+/// A file name format somebody saved under a name.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NameFormat {
+    pub name: String,
+    pub kind: Kind,
+    pub format: String,
 }
 /// Stored as the same JSON as in version 1, so existing settings keep working.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -57,6 +71,9 @@ pub struct Settings {
     pub sub_utf8: bool,
     pub ffprobe_path: String,
     pub presets: Vec<Preset>,
+    pub formats: Vec<NameFormat>,
+    pub movie_source: Source,
+    pub tv_source: Source,
     pub remember: bool,
 }
 impl Default for Settings {
@@ -68,7 +85,11 @@ impl Default for Settings {
             action,
             dest: String::new(),
             lang: "hu-HU".into(),
+            source: None,
         };
+        let f = |name: &str, kind, format: &str| NameFormat { name: name.into(), kind, format: format.into() };
+        const TITLE: &str = "{n.ascii().colon(' ').space('.')}";
+        const DETAILS: &str = "<.{audio}><.{vf}><.{source}><.{ac}.{channels}><.{vc}><-{group}>";
         Settings {
             ui: "hu".into(),
             meta_lang: "hu-HU".into(),
@@ -82,6 +103,12 @@ impl Default for Settings {
             sub_utf8: true,
             ffprobe_path: String::new(),
             remember: true,
+            movie_source: Source::Tmdb,
+            tv_source: Source::Tmdb,
+            formats: vec![
+                f("Release", Kind::Movie, &format!("{TITLE}.{{y}}{DETAILS}")),
+                f("Release", Kind::Episode, &format!("{TITLE}.{{s00e00}}{DETAILS}")),
+            ],
             presets: vec![
                 p("Plex – filmek", "movie", "Movies/{n} ({y}) {{tmdb-{tmdbid}}}/{n} ({y})", Action::Move),
                 p(
@@ -113,8 +140,8 @@ pub fn load_settings(json: Option<&str>) -> Settings {
 }
 
 pub fn add_files(rows: &mut Vec<Row>, files: Vec<MediaFile>) {
-    let mut seen: HashSet<String> = rows.iter().map(|r| r.file.path.to_lowercase()).collect();
-    rows.extend(files.into_iter().filter(|f| seen.insert(f.path.to_lowercase())).map(Row::new));
+    let mut seen: HashSet<String> = rows.iter().map(|r| key(&r.file.path)).collect();
+    rows.extend(files.into_iter().filter(|f| seen.insert(key(&f.path))).map(Row::new));
 }
 fn path_of(r: &MatchResult) -> &str {
     match r {
@@ -137,21 +164,43 @@ pub fn apply_results(rows: &mut [Row], results: Vec<MatchResult>) {
         row.result = Some(r);
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Why {
+    /// Several entries fit.
+    Ambiguous,
+    NotFound,
+    /// The user wants to type the title.
+    Asked,
+}
 #[derive(Clone)]
 pub struct Group {
+    pub why: Why,
+    pub source: Source,
     pub kind: Kind,
     pub query: String,
     pub files: Vec<MediaFile>,
     pub candidates: Vec<Candidate>,
 }
-/// One question per title, however many files share it.
-pub fn ambiguous_groups<'a>(rows: impl Iterator<Item = &'a Row>) -> Vec<Group> {
+/// One question per title, however many files share it. `source` is the service that was asked for each kind.
+pub fn questions<'a>(
+    rows: impl Iterator<Item = &'a Row>,
+    mode: Mode,
+    asked: bool,
+    source: impl Fn(Kind) -> Source,
+) -> Vec<Group> {
     let (mut out, mut at): (Vec<Group>, HashMap<_, usize>) = Default::default();
     for r in rows {
-        let Some(MatchResult::Ambiguous { query, candidates, .. }) = &r.result else { continue };
-        let kind = candidates.first().map_or(r.file.parsed.kind, |c| c.kind);
-        let i = *at.entry((kind, query.clone(), r.file.parsed.country.clone())).or_insert_with(|| {
-            out.push(Group { kind, query: query.clone(), files: vec![], candidates: candidates.clone() });
+        let kind = matcher::kind_of(&r.file, mode);
+        let p = &r.file.parsed;
+        let (why, query, candidates) = match &r.result {
+            _ if asked => (Why::Asked, if p.title.is_empty() { &r.file.stem } else { &p.title }, vec![]),
+            Some(MatchResult::Ambiguous { query, candidates, .. }) => (Why::Ambiguous, query, candidates.clone()),
+            Some(MatchResult::NotFound { query, .. }) => (Why::NotFound, query, vec![]),
+            _ => continue,
+        };
+        let source = candidates.first().map_or_else(|| source(kind), |c| c.source);
+        let i = *at.entry((kind, query.clone(), p.year, p.country.clone())).or_insert_with(|| {
+            out.push(Group { why, source, kind, query: query.clone(), files: vec![], candidates });
             out.len() - 1
         });
         out[i].files.push(r.file.clone());
@@ -249,7 +298,7 @@ pub fn split_episode(q: &str) -> Option<(&str, u32, u32)> {
     Some((title, rest2[rest2.len() - s..].parse().ok()?, q[q.len() - e..].parse().ok()?))
 }
 pub fn uses_probe(f: &str) -> bool {
-    ["vf", "vc", "ac", "resolution"].iter().any(|v| {
+    ["vf", "vc", "ac", "resolution", "channels", "audio"].iter().any(|v| {
         f.match_indices(&format!("{{{v}"))
             .any(|(i, m)| !f[i + m.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_'))
     })
@@ -360,7 +409,7 @@ mod tests {
         let mut r = vec![];
         add_files(&mut r, vec![file("D:/a.mkv"), file("D:/A.mkv"), file("D:/b.mkv")]);
         add_files(&mut r, vec![file("d:/B.mkv")]);
-        assert_eq!(r.len(), 2);
+        assert_eq!(r.len(), if cfg!(windows) { 2 } else { 4 });
     }
     #[test]
     fn results_and_questions() {
@@ -374,8 +423,25 @@ mod tests {
         };
         apply_results(&mut r, vec![amb("D:/Dune.a.mkv"), amb("D:/Dune.b.mkv")]);
         assert!(r[0].override_name.is_none() && r[2].result.is_none());
-        let g = ambiguous_groups(r.iter());
-        assert_eq!((g.len(), g[0].files.len(), g[0].candidates.len()), (1, 2, 2));
+        r[2].result = Some(MatchResult::NotFound { path: "D:/x.mkv".into(), query: "x".into() });
+        let g = questions(r.iter(), Mode::Auto, false, |_| Source::Tvdb);
+        assert_eq!((g.len(), g[0].files.len(), g[0].candidates.len(), g[0].source), (2, 2, 2, Source::Tmdb));
+        assert_eq!((g[1].why, g[1].query.as_str(), g[1].source), (Why::NotFound, "x", Source::Tvdb));
+        let g = questions(r.iter(), Mode::Episode, true, |_| Source::Tmdb);
+        assert!(g.iter().all(|g| g.why == Why::Asked && g.kind == Kind::Episode && g.candidates.is_empty()));
+    }
+    #[test]
+    fn saved_formats() {
+        use mediabot_core::template;
+        let s = Settings::default();
+        assert!(s.formats.iter().all(|f| template::compile(&f.format).is_ok() && uses_probe(&f.format)));
+        // settings of version 1 know neither formats nor services
+        let old = r#"{"presets":[{"name":"a","mode":"auto","format":"{n}","action":"copy","dest":"","lang":"en-US"}]}"#;
+        let l = load_settings(Some(old));
+        assert_eq!((l.presets.len(), l.presets[0].source, l.formats.len()), (1, None, 2));
+        let f = file("D:/Dűne.Második.rész.2024.1080p.WEB-DL.x264-GRP.mkv");
+        let name = template::compile(&s.formats[0].format).unwrap().render(&template::vars(&f, None, None, 1)).unwrap();
+        assert!(name.starts_with("Dune.Masodik.resz.2024.1080p.") && name.ends_with("-GRP"), "{name}");
     }
     #[test]
     fn only_checked_ready_files_run() {

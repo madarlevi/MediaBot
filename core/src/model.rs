@@ -7,6 +7,23 @@ pub enum Kind {
     Episode,
 }
 
+/// Where titles come from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    #[default]
+    Tmdb,
+    Tvdb,
+}
+impl Source {
+    pub fn name(self) -> &'static str {
+        match self {
+            Source::Tmdb => "TMDB",
+            Source::Tvdb => "TheTVDB",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Parsed {
@@ -52,8 +69,12 @@ pub struct EpisodeInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MatchInfo {
+    pub source: Source,
+    /// The entry's number in `source`.
+    pub id: u64,
     pub kind: Kind,
-    pub tmdb_id: u64,
+    pub tmdb_id: Option<u64>,
+    pub tvdb_id: Option<u64>,
     pub imdb_id: Option<String>,
     pub name: String,
     pub original_name: String,
@@ -71,6 +92,8 @@ pub struct MatchInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Candidate {
+    #[serde(default)]
+    pub source: Source,
     pub id: u64,
     pub kind: Kind,
     pub name: String,

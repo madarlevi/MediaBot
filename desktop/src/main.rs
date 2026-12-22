@@ -18,7 +18,7 @@ use std::sync::Arc;
 fn main() {
     let dir = match shell::data_folder() {
         Some(d) => d,
-        None => return shell::error("APPDATA?"),
+        None => return shell::error("There is no user folder (APPDATA or HOME)."),
     };
     // A second copy would run crash recovery on the journal of the first one's live batch.
     let Some(_only) = shell::single_instance(&dir) else { return };
@@ -35,6 +35,8 @@ fn run(dir: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         .renderer_name("software".into())
         .with_winit_window_attributes_hook(|a| a.with_theme(Some(winit::window::Theme::Dark)))
         .select()?;
+    #[cfg(not(windows))]
+    slint::set_xdg_app_id("mediabot")?; // ties the window to its menu entry
     let w = MainWindow::new()?;
     let progress = Arc::new(|id: &str, p: mediabot_core::model::Progress| {
         let id = id.to_string();
@@ -51,6 +53,7 @@ fn run(dir: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         use winit::event::WindowEvent as E;
         let Some(w) = ui::win() else { return EventResult::Propagate };
         match event {
+            E::ModifiersChanged(m) => w.shift.set(m.state().shift_key()),
             E::HoveredFile(_) => S::get(&w.w).set_drop_over(true),
             E::HoveredFileCancelled => S::get(&w.w).set_drop_over(false),
             E::DroppedFile(p) => {

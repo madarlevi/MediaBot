@@ -118,7 +118,7 @@ export component RenamePage inherits VerticalLayout {
             alignment: center;
             spacing: 40px;
             horizontal-stretch: 0;
-            BigBtn { icon: "match"; text: T.t("match"); enabled: S.ren-any && !S.busy; act: "match"; }
+            BigBtn { icon: "match"; text: T.t("match"); title: T.t("matchTip"); enabled: S.ren-any && !S.busy; act: "match"; }
             BigBtn { icon: "go"; text: S.action-name; enabled: S.ren-can-go && !S.busy; act: "exec"; }
         }
         Pane {
@@ -145,6 +145,7 @@ export component EpisodesPage inherits VerticalLayout {
         alignment: center;
         spacing: 12px;
         Field { width: 288px; label: T.t("searchShow"); placeholder: T.t("searchShow"); text <=> S.ep-q; enter: "ep-find"; }
+        Select { label: T.t("service"); name: "ep-source"; options: S.sources; index: S.ep-source; }
         Select { label: T.t("season"); name: "ep-season"; options: S.ep-seasons; index: S.ep-season; }
         Select { label: T.t("language"); name: "ep-lang"; options: S.langs; index: S.ep-lang; }
         Btn { icon: "find"; text: T.t("find"); enabled: !S.busy; act: "ep-find"; }
@@ -325,6 +326,11 @@ export component SettingsPage inherits VerticalLayout {
                         spacing: 12px;
                         Labeled { text: T.t("uiLanguage"); Select { label: T.t("uiLanguage"); name: "ui"; stretch: true; options: ["Magyar", "English"]; index: S.set-ui; } }
                         Labeled { text: T.t("metaLanguage"); Select { label: T.t("metaLanguage"); name: "meta"; stretch: true; options: S.langs; index: S.set-meta; } }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Labeled { text: T.t("movieSource"); Select { label: T.t("movieSource"); name: "movie-source"; stretch: true; options: S.sources; index: S.set-movie-source; } }
+                            Labeled { text: T.t("tvSource"); Select { label: T.t("tvSource"); name: "tv-source"; stretch: true; options: S.sources; index: S.set-tv-source; } }
+                        }
                         VerticalLayout {
                             HorizontalLayout { alignment: start; Check { text: T.t("recursive"); on: S.set-recursive; act: "set-recursive"; } }
                             HorizontalLayout { alignment: start; Check { text: T.t("rememberMatches"); on: S.set-remember; act: "set-remember"; } }
@@ -363,6 +369,19 @@ export component SettingsPage inherits VerticalLayout {
                                 Btn { icon: "link"; text: T.t("getKey"); act: "link"; arg: 0; }
                                 Btn { icon: "remove"; text: T.t("removeKey"); enabled: !S.testing && S.has-tmdb; act: "forget"; arg: 0; }
                                 Message { text: S.msg-tmdb; ok: S.ok-tmdb; }
+                            }
+                        }
+                        Pane {
+                            legend: "TheTVDB";
+                            Secret { text: T.t("tvdbKey"); has: S.has-tvdb; value <=> S.k-tvdb; }
+                            Secret { text: T.t("tvdbPin"); has: S.has-pin; value <=> S.k-pin; }
+                            Hint { text: T.t("keyHelpTvdb"); }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                Btn { icon: "ok"; text: T.t("saveTest"); enabled: !S.testing; act: "test-tvdb"; }
+                                Btn { icon: "link"; text: T.t("getKey"); act: "link"; arg: 4; }
+                                Btn { icon: "remove"; text: T.t("removeKey"); enabled: !S.testing && (S.has-tvdb || S.has-pin); act: "forget"; arg: 2; }
+                                Message { text: S.msg-tvdb; ok: S.ok-tvdb; }
                             }
                         }
                         Pane {
@@ -417,12 +436,14 @@ export component SettingsPage inherits VerticalLayout {
                         Text { text: T.t("aboutText"); color: C.ink; wrap: word-wrap; }
                         Text { text: "© 2026 Levente Madár. " + T.t("licenseText"); color: C.ink; wrap: word-wrap; }
                         Text { text: T.t("tmdbNotice"); color: C.ink; wrap: word-wrap; }
+                        Text { text: T.t("tvdbNotice"); color: C.ink; wrap: word-wrap; }
                         Text { text: T.t("osNotice"); color: C.ink; wrap: word-wrap; }
                         HorizontalLayout {
                             alignment: start;
                             spacing: 12px;
                             Btn { icon: "link"; text: T.t("sourceCode"); act: "link"; arg: 3; }
                             Btn { icon: "link"; text: "TMDB"; act: "link"; arg: 2; }
+                            Btn { icon: "link"; text: "TheTVDB"; act: "link"; arg: 5; }
                         }
                     }
                 }

@@ -3,7 +3,7 @@ import { C, T, Bus, Txt, Caption, Btn, NavBtn, Spinner, ListRow, TableRow, Pair,
 import { S, Toast } from "state.slint";
 import { RenamePage, EpisodesPage, SubtitlesPage, ChecksumsPage, FilterPage, ListPage, SettingsPage } from "pages.slint";
 import { MatchDialog, FoundDialog, FormatDialog, ExecDialog, ReportDialog, HistoryDialog, PresetDialog, NameDialog, AskDialog } from "dialogs.slint";
-export { T, Bus, S, ListRow, TableRow, Pair, Col, MenuRow, Toast }
+export { C, T, Bus, S, ListRow, TableRow, Pair, Col, MenuRow, Toast }
 
 component MenuLayer inherits Rectangle {
     TouchArea {
@@ -57,14 +57,14 @@ component MenuLayer inherits Rectangle {
 
 export component MainWindow inherits Window {
     title: "MediaBot";
-    icon: @image-url("../../src-tauri/icons/128x128.png");
+    icon: @image-url("../../assets/icon-128.png");
     preferred-width: 1280px;
     preferred-height: 800px;
     min-width: 960px;
     min-height: 600px;
     background: S.repaint ? #383b3f : C.base;
     default-font-size: 13px;
-    default-font-family: "Segoe UI";
+    default-font-family: C.ui;
     in-out property <length> ren-scroll;
     Rectangle {
         height: 48px;

@@ -22,12 +22,19 @@ fs.mkdirSync(media);
 fs.mkdirSync(shots, { recursive: true });
 fs.writeFileSync(path.join(media, "Inception.2010.1080p.BluRay.x264-GRP.mkv"), "one");
 fs.writeFileSync(path.join(media, "inception.2010.1080p.bluray.x264-grp.MKV"), "two"); // a different file on Linux
+const chosen = path.join(dir, "Sorozatok és más");
+fs.mkdirSync(chosen);
+fs.writeFileSync(path.join(chosen, "Firefly.S01E02.mkv"), "three");
 const screen = spawn("Xvfb", [DISPLAY, "-screen", "0", "1280x800x24"], { stdio: "ignore" });
 const m = await mock.start();
 await sleep(1000);
+// a session bus of its own, so that nothing on the machine is asked
+const line = (p) => new Promise((r) => p.stdout.once("data", (d) => r(d.toString().trim())));
+const bus = spawn("dbus-daemon", ["--session", "--nofork", "--print-address"], { stdio: ["ignore", "pipe", "ignore"] });
 const env = {
   ...process.env,
   DISPLAY,
+  DBUS_SESSION_BUS_ADDRESS: await line(bus),
   MEDIABOT_DATA: path.join(dir, "data"),
   MEDIABOT_TMDB_URL: `${m.url}/3`,
   MEDIABOT_TVDB_URL: `${m.url}/tvdb`,
@@ -35,14 +42,19 @@ const env = {
   MEDIABOT_TMDBKEY: "test-key",
   MEDIABOT_TVDBKEY: "tvdb-key",
 };
+const portal = spawn("/usr/bin/python3", [path.join(import.meta.dirname, "portal.py"), chosen], { env, stdio: ["ignore", "pipe", "inherit"] });
+assert.equal(await line(portal), "ready");
+let dialogs = "";
+portal.stdout.on("data", (d) => (dialogs += d));
 let errors = "";
 const app = spawn(exe, [], { env, stdio: ["pipe", "ignore", "pipe"] });
 app.stderr.on("data", (d) => (errors += d));
-const x = (...a) => execFileSync("xdotool", a.map(String), { env });
+const x = (...a) => execFileSync("xdotool", a.map(String), { env, timeout: 30000 });
 const shot = (n) => execFileSync("import", ["-window", "root", path.join(shots, `linux-${n}.png`)], { env });
 const click = (px, py) => x("mousemove", px, py, "sleep", 0.1, "click", 1);
 const MATCH = [690, 348],
-  RENAME = [690, 435];
+  RENAME = [690, 435],
+  LOAD = [330, 733];
 const asked = (s) => mock.log.filter((l) => l.includes(s)).length;
 try {
   x("search", "--sync", "--onlyvisible", "--name", "^MediaBot$");
@@ -71,13 +83,25 @@ try {
   shot("done");
   assert.deepEqual(now(), ["Eredet (2010).mkv", "inception.2010.1080p.bluray.x264-grp.MKV"]);
   assert.equal(fs.readFileSync(path.join(media, "Eredet (2010).mkv"), "utf8"), "one");
+  // the folder dialog of the desktop, and a folder name with spaces and accents
+  click(...LOAD);
+  await sleep(500);
+  shot("load");
+  x("key", "Down", "Return");
+  await until(() => dialogs.includes("asked folder"), "folder dialog");
+  await sleep(1000);
+  shot("loaded");
+  click(...MATCH);
+  await until(() => asked("query=Firefly"), "file from the chosen folder is looked up");
   assert.equal(errors.replace(/^Error watching for xdg desktop settings.*\n/m, ""), ""); // no desktop session here
-  console.log("ok: matched with Shift, confirmed and renamed");
+  console.log("ok: matched with Shift, confirmed, renamed; folder chosen through the desktop portal");
 } catch (e) {
   shot("fail");
   console.log(`FAIL ${e.message}\n${errors}`);
   process.exitCode = 1;
 }
 app.kill();
+portal.kill();
+bus.kill();
 screen.kill();
 process.exit();

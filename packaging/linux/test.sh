@@ -27,6 +27,7 @@ case "$ID" in
 esac
 # only the libraries the package asked for may be needed
 if ldd /usr/bin/mediabot | grep "not found"; then exit 1; fi
+[ -n "$(find /usr/lib /usr/lib64 /lib -name libdbus-1.so.3 2>/dev/null | head -1)" ] # the file dialog loads it at run time
 bash packaging/linux/smoke.sh /usr/bin/mediabot "$shots/$ID.png"
 if [ "$ID" = ubuntu ]; then
   # the two that need no installation, on the same system

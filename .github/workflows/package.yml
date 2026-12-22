@@ -1,0 +1,98 @@
+name: Packages
+# Builds every download, then installs and starts each one on the system it is meant for.
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  CARGO_TERM_COLOR: always
+  PYTHONUTF8: "1"
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: rustup toolchain install --no-self-update # version from rust-toolchain.toml
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --release --locked -p mediabot-desktop
+      - run: choco install nsis ffmpeg -y --no-progress
+      - run: pip install pywin32 # tools/inspect/pick.py, the native folder dialog
+      - run: bash packaging/windows/build.sh out
+      - name: Install, run and remove the EXE installer
+        run: |
+          dir=$(cygpath -u "$LOCALAPPDATA")/MediaBot
+          MSYS_NO_PATHCONV=1 out/MediaBot-Setup.exe /S
+          node desktop/e2e/run.mjs "$(cygpath -m "$dir/mediabot.exe")" rename
+          node desktop/e2e/installed.mjs "$(cygpath -m "$dir/mediabot.exe")"
+          MSYS_NO_PATHCONV=1 "$dir/uninstall.exe" /S
+          for i in $(seq 30); do [ -e "$dir" ] || exit 0; sleep 1; done
+          echo "::error::$dir is still there"; exit 1
+      - name: Portable copy
+        run: |
+          rm -rf "$(cygpath -u "$APPDATA")/app.mediabot.desktop"
+          python -m zipfile -e out/MediaBot-Portable.zip target/portable
+          node desktop/e2e/installed.mjs target/portable/MediaBot/mediabot.exe
+      - name: Install, run and remove the MSI installer
+        run: |
+          exe="/c/Program Files/MediaBot/mediabot.exe"
+          MSYS_NO_PATHCONV=1 msiexec.exe /i out\\MediaBot-Setup.msi /qn
+          node desktop/e2e/run.mjs "$(cygpath -m "$exe")" tools
+          MSYS_NO_PATHCONV=1 msiexec.exe /x out\\MediaBot-Setup.msi /qn
+          [ ! -e "$exe" ]
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: packages-windows, path: out/*, if-no-files-found: error }
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: windows-failure, path: testdata/e2e/fail-*.png, if-no-files-found: ignore }
+  linux:
+    name: Linux
+    runs-on: ubuntu-22.04 # the oldest one, so the program also starts on older systems
+    timeout-minutes: 45
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libfontconfig-dev
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install --no-self-update # version from rust-toolchain.toml
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --release --locked -p mediabot-desktop
+      - run: bash packaging/linux/build.sh out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: packages-linux, path: out/*, if-no-files-found: error }
+  linux-test:
+    name: Try on ${{ matrix.system }}
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["ubuntu:22.04", "debian:13", "fedora:latest", "opensuse/tumbleweed", "archlinux:latest"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: packages-linux, path: out }
+      - run: docker run --rm -v "$PWD:/w" -w /w "$SYSTEM" bash packaging/linux/test.sh out shots
+        env:
+          SYSTEM: ${{ matrix.system }}
+      - name: Rename a file with mouse and keyboard
+        if: matrix.system == 'debian:13'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick ./out/*.deb
+          node desktop/e2e/linux.mjs /usr/bin/mediabot shots
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-${{ strategy.job-index }}
+          path: shots
+          if-no-files-found: ignore

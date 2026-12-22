@@ -9,4 +9,4 @@ for i in range(5):
 d.rounded_rectangle((170,430,854,850),70,fill=(74,146,196,255))
 for x in (350,674): d.ellipse((x-75,540,x+75,690),fill=(236,240,242,255)); d.ellipse((x-32,583,x+32,647),fill=(38,52,63,255))
 d.rounded_rectangle((400,745,624,785),20,fill=(255,186,31,255))
-im.save("src-tauri/icons/source.png")
+im.resize((512, 512), Image.LANCZOS).save("assets/icon.png")

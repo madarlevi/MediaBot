@@ -30,6 +30,6 @@ body:
     attributes: { label: MediaBot version, description: Settings → About }
     validations: { required: true }
   - type: input
-    id: windows
-    attributes: { label: Windows version, placeholder: Windows 11 24H2 }
+    id: system
+    attributes: { label: Operating system and download, placeholder: "Windows 11 24H2, Setup.exe / Fedora 43, rpm" }
     validations: { required: true }

@@ -15,10 +15,10 @@ This is a volunteer project, so there is no guaranteed response time. You will b
 - Problems in the installer or the release workflow
 
 ## How secrets are handled
-Keys and logins are stored in Windows Credential Manager. The interface can set and remove them but never read them back. They are sent only to the service they belong to, over HTTPS.
+Keys and logins are stored in Windows Credential Manager or the Linux keyring. The interface can set and remove them but never read them back. They are sent only to the service they belong to, over HTTPS.
 
 ## Checking a download
-Installers are **not code-signed**. Each release includes `SHA256SUMS.txt` and a build attestation proving that this repository's workflow made the file:
+The downloads are **not code-signed**. Each release includes `SHA256SUMS.txt` and a build attestation proving that this repository's workflow made the file:
 ```
 gh attestation verify MediaBot-Setup.exe --repo madarlevi/MediaBot
 ```

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For all users. The upgrade code is that of version 1, so the new version replaces the old one. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="MediaBot" Version="$(var.Version)" Manufacturer="mediabot" Language="1033" UpgradeCode="{10432580-6668-5C58-B92C-CBD1ABAB953D}">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" Description="MediaBot" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of MediaBot is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="ProductIcon.exe" SourceFile="$(var.Root)/assets/icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="ProductIcon.exe" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/madarlevi/MediaBot" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.License)" />
+    <UIRef Id="WixUI_InstallDir" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="MediaBot">
+          <Component Id="Program" Guid="*" Win64="yes">
+            <File Id="Exe" Source="$(var.Root)/target/release/mediabot.exe" KeyPath="yes">
+              <Shortcut Id="StartMenu" Name="MediaBot" Directory="ProgramMenuFolder" WorkingDirectory="INSTALLDIR" Advertise="yes" Icon="ProductIcon.exe" />
+            </File>
+          </Component>
+          <Component Id="License" Guid="*" Win64="yes">
+            <File Id="LicenseText" Name="LICENSE.txt" Source="$(var.Root)/LICENSE" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+    <Feature Id="Main" Title="MediaBot" Level="1">
+      <ComponentRef Id="Program" />
+      <ComponentRef Id="License" />
+    </Feature>
+  </Product>
+</Wix>

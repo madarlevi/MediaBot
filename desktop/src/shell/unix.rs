@@ -45,7 +45,9 @@ pub fn mark(_: &Window, _: &Path) {}
 pub fn stay_behind() -> impl Fn() {
     || {}
 }
-pub fn place(_: &Window) {}
+pub fn place(w: &Window) {
+    w.set_size(slint::LogicalSize::new(1280.0, 800.0));
+}
 pub fn partly_off_screen(_: &Window) -> bool {
     false
 }

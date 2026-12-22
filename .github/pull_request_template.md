@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] `npm run format:check`, `npm test` and `npm run test:core` pass
+- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `bash tools/test-core.sh` and `cargo test -p mediabot-desktop` pass
 - [ ] New behaviour has a test
 - [ ] New interface text exists in Hungarian and English
 - [ ] File changes still go through `core/src/ops.rs`, and nothing can overwrite a file

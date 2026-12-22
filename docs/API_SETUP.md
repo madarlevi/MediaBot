@@ -1,11 +1,17 @@
 # API setup
 
-On first start MediaBot shows **Set up keys**; later open **Settings → Providers**. **Get a key…** opens the right page and **Remove** deletes a stored key. Keys are stored in Windows Credential Manager, not in a file.
+On first start MediaBot shows **Set up keys**; later open **Settings → Providers**. **Get a key…** opens the right page and **Remove** deletes a stored key. Keys are stored in Windows Credential Manager or the Linux keyring, not in a file.
 
-## TMDB (needed for matching and episode lists)
+MediaBot needs TMDB or TheTVDB; with both, choose the default for movies and for series under **Settings → General**.
+
+## TMDB
 1. Create a free account at themoviedb.org.
 2. Settings → API → request a key.
 3. Paste the API key or the read access token and press **Save and test**.
+
+## TheTVDB
+1. Create an account at thetvdb.com and open Dashboard → API keys.
+2. Enter the key and press **Save and test**. The PIN is needed only for "user-supported" keys; it belongs to a paid TheTVDB subscription.
 
 ## OpenSubtitles.com (needed for subtitles)
 1. Create an account at opensubtitles.com (not the older .org site).

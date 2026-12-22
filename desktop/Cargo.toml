@@ -1,6 +1,6 @@
 [package]
 name = "mediabot-desktop"
-version = "1.1.0"
+version = "2.0.0"
 edition = "2021"
 rust-version = "1.94"
 license = "GPL-3.0-or-later"
@@ -9,7 +9,7 @@ publish = false
 description = "MediaBot - rename, organize and subtitle your media library"
 
 [[bin]]
-name = "mediabot-native"
+name = "mediabot"
 path = "src/main.rs"
 
 [dependencies]

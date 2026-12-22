@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=MediaBot
+GenericName=Media file renamer
+GenericName[hu]=Médiafájl-átnevező
+Comment=Rename, organize and subtitle your media library
+Comment[hu]=Filmek és sorozatok átnevezése, rendezése és feliratozása
+Exec=mediabot
+Icon=mediabot
+Terminal=false
+Categories=AudioVideo;Video;Utility;
+Keywords=rename;movie;series;subtitle;film;sorozat;felirat;
+StartupWMClass=mediabot

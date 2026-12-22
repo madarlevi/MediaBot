@@ -16,41 +16,25 @@ env:
   CARGO_TERM_COLOR: always
   PYTHONUTF8: "1"
 jobs:
-  frontend:
-    name: Frontend
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm run format:check
-      - run: npm run build # includes the type check
-      - run: npm test
-  rust-lint:
-    name: Rust format and lint
-    runs-on: windows-latest
-    timeout-minutes: 25
-    steps:
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libfontconfig-dev
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: rustup toolchain install --no-self-update # version from rust-toolchain.toml
       - run: cargo fmt --all --check
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: mkdir -p dist && cp index.html dist/ # Tauri needs a frontend folder to compile
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-  rust-test:
-    name: Core tests
-    runs-on: windows-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - run: rustup toolchain install --no-self-update # version from rust-toolchain.toml
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: mkdir -p target && bash tools/test-core.sh
+      - run: cargo test -p mediabot-desktop --locked
   e2e:
     name: End to end
     runs-on: windows-latest
@@ -59,26 +43,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm }
+        with: { node-version: 24 }
       - run: rustup toolchain install --no-self-update # version from rust-toolchain.toml
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: npm ci
       - run: choco install ffmpeg -y --no-progress
-      - run: npx tauri build --debug --no-bundle
-      - run: npm run test:e2e
+      - run: cargo build --locked -p mediabot-desktop
+      - run: node desktop/e2e/run.mjs target/debug/mediabot.exe
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-failure
           path: testdata/e2e/fail-*.png
           if-no-files-found: ignore
+  packages:
+    name: Packages
+    uses: ./.github/workflows/package.yml
   ci-passed:
     name: CI passed
     if: always()
-    needs: [frontend, rust-lint, rust-test, e2e]
+    needs: [test, e2e, packages]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: '[ "$RESULTS" = "success success success success" ]'
+      - run: '[ "$RESULTS" = "success success success" ]'
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}

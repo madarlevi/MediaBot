@@ -51,10 +51,11 @@ impl From<Error> for CmdError {
 pub type R<T> = Result<T, CmdError>;
 
 /// What a command needs: the application state and a way to report progress to the window.
+pub type Report = dyn Fn(&str, Progress) + Send + Sync;
 #[derive(Clone)]
 pub struct Ctx {
     pub app: Arc<App>,
-    pub progress: Arc<dyn Fn(&str, Progress) + Send + Sync>,
+    pub progress: Arc<Report>,
 }
 
 /// Progress events, at most one per 60 ms so large batches cannot flood the window.

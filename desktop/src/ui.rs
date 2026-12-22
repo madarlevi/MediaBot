@@ -19,10 +19,11 @@ use std::{
     time::Duration,
 };
 
+type Build<T> = dyn Fn(&Rc<Win>, usize) -> T;
 /// Builds rows only when they are shown, so 10,000 files cost as little as ten.
 pub struct Lazy<T> {
     len: Cell<usize>,
-    get: Box<dyn Fn(&Rc<Win>, usize) -> T>,
+    get: Box<Build<T>>,
     notify: ModelNotify,
 }
 impl<T: 'static> Lazy<T> {

@@ -1,10 +1,10 @@
 <div align="center">
-<img src="src-tauri/icons/128x128.png" width="96" alt="">
+<img src="assets/icon-128.png" width="96" alt="">
 
 # MediaBot
 
 **Recognises your movies and TV series, renames and organizes them, and finds subtitles.**
-Free and open source, for Windows.
+Free and open source, for Windows and Linux. A small native program, not a web page in a wrapper.
 
 [![CI](https://github.com/madarlevi/MediaBot/actions/workflows/ci.yml/badge.svg)](https://github.com/madarlevi/MediaBot/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/madarlevi/MediaBot/actions/workflows/codeql.yml/badge.svg)](https://github.com/madarlevi/MediaBot/actions/workflows/codeql.yml)
@@ -19,8 +19,9 @@ Free and open source, for Windows.
 `Inception.2010.1080p.BluRay.x264-GRP.mkv` → `Eredet (2010).mkv`
 
 ## Features
-- **Matching** through TMDB, with titles in Hungarian, English and other languages. It shows how sure it is and asks when several titles fit.
-- **Rename, move, copy or hardlink** into movie, show and season folders, with your own [name formats](docs/USER_GUIDE.md#formats) and presets.
+- **Matching** through TMDB or TheTVDB, with titles in Hungarian, English and other languages. It shows how sure it is and asks when several titles fit.
+- **Nothing found?** Hold Shift while pressing Match to type the title yourself, or paste a TMDB, TheTVDB or IMDb ID or link. Films and series have separate modes.
+- **Rename, move, copy or hardlink** into movie, show and season folders, with your own [name formats](docs/USER_GUIDE.md#formats). Save as many formats as you like, for example one for your own releases.
 - **Careful with your files:** every change is previewed and confirmed, nothing is ever overwritten, and any operation can be undone, even after a crash.
 - **Subtitles** in Hungarian and English from OpenSubtitles.com, matched to your exact file where possible.
 - **Tools:** episode lists, SFV/MD5/SHA checksums, duplicate finder, media information, list generator.
@@ -32,37 +33,41 @@ Free and open source, for Windows.
 
 ## Install
 1. Download from the [latest release](https://github.com/madarlevi/MediaBot/releases/latest):
-   - **`MediaBot-Setup.exe`**: normal installation, no administrator rights needed
-   - `MediaBot-Setup.msi`: for all users, needs administrator rights
+
+   | System | File |
+   |---|---|
+   | Windows 10/11 | **`MediaBot-Setup.exe`** (no administrator rights needed), `MediaBot-Setup.msi` (all users), `MediaBot-Portable.zip` |
+   | Any Linux | `.AppImage`, `.tar.gz` |
+   | Debian, Ubuntu, Mint | `.deb`: `sudo apt install ./mediabot_*.deb` |
+   | Fedora, openSUSE | `.rpm`: `sudo dnf install ./mediabot-*.rpm` |
+   | Arch | `.pkg.tar.zst`: `sudo pacman -U mediabot-*.pkg.tar.zst` |
 2. The files are not code-signed, so Windows may warn about an unknown publisher. You can [verify the download](SECURITY.md#checking-a-download).
 3. Start MediaBot and press **Set up keys**.
-
-A portable version is in preparation and not available for download yet.
 
 | Key | Needed for | Cost |
 |---|---|---|
 | [TMDB](https://www.themoviedb.org/settings/api) | recognising movies and series | free |
+| [TheTVDB](https://www.thetvdb.com/dashboard/account/apikey) | optional second source, or instead of TMDB | depends on the key type |
 | [OpenSubtitles.com](https://www.opensubtitles.com/en/consumers) | subtitles | free, with a daily limit |
 
 ![Key settings](docs/screenshots/mediabot/settings-providers.png)
 
-Keys are kept in Windows Credential Manager and sent only to their own service. Details: [API setup](docs/API_SETUP.md).
+Keys are kept in Windows Credential Manager or the Linux keyring and sent only to their own service. Details: [API setup](docs/API_SETUP.md).
 
 ## Status
-Version 1.0 is new. It is covered by automated tests, including the real program running against mock services, but it has had little use with the live services so far. Try it on a copy of a few files first, and please [report](https://github.com/madarlevi/MediaBot/issues/new/choose) wrong matches. [What is tested and what is missing](docs/DEVELOPMENT_PROGRESS.md)
+Version 2 has a new native window, TheTVDB and Linux packages. It is covered by automated tests, including the real program running against mock services, but it has had little use with the live services so far. Try it on a copy of a few files first, and please [report](https://github.com/madarlevi/MediaBot/issues/new/choose) wrong matches. [What is tested and what is missing](docs/DEVELOPMENT_PROGRESS.md)
 
 ## Development
-Rust and Tauri 2 with a React and TypeScript interface.
+Rust with a [Slint](https://slint.dev) interface.
 ```
-npm install
-npx tauri dev
+cargo run -p mediabot-desktop
 ```
 [Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## Magyarul
-A MediaBot felismeri a filmjeidet és sorozataidat, magyar címmel átnevezi és mappákba rendezi őket, és feliratot keres hozzájuk. Minden változtatást előre megmutat, soha nem ír felül fájlt, és minden művelet visszavonható. Telepítés után a **Kulcsok megadása** gombbal add meg az ingyenes TMDB-kulcsodat. Hibát magyarul is [bejelenthetsz](https://github.com/madarlevi/MediaBot/issues/new/choose).
+A MediaBot felismeri a filmjeidet és sorozataidat, magyar címmel átnevezi és mappákba rendezi őket, és feliratot keres hozzájuk. Minden változtatást előre megmutat, soha nem ír felül fájlt, és minden művelet visszavonható. Telepítés után a **Kulcsok megadása** gombbal add meg az ingyenes TMDB-kulcsodat (vagy a TheTVDB-kulcsodat). Ha nem talál valamit, nyomd meg a Párosítást Shifttel, és írd be a címet vagy az azonosítót. Hibát magyarul is [bejelenthetsz](https://github.com/madarlevi/MediaBot/issues/new/choose).
 
 ## License and credits
 [GPL-3.0-or-later](LICENSE) © 2026 Levente Madár
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Subtitles come from OpenSubtitles.com. MediaBot was inspired by the workflow of FileBot but is an independent program with its own code and artwork, and is not affiliated with FileBot, TMDB or OpenSubtitles.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata provided by [TheTVDB](https://www.thetvdb.com); please consider adding missing information or subscribing. Subtitles come from OpenSubtitles.com. MediaBot was inspired by the workflow of FileBot but is an independent program with its own code and artwork, and is not affiliated with FileBot, TMDB, TheTVDB or OpenSubtitles.

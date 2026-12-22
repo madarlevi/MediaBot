@@ -48,6 +48,15 @@ impl Tmdb {
             db,
         })
     }
+    /// JPEG bytes of a poster; `path` is the value TMDB returned. Nothing is fetched in test mode.
+    pub async fn poster(&self, path: &str) -> Result<Vec<u8>> {
+        let ok = path.starts_with('/') && path[1..].chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
+        if !ok || self.base != BASE {
+            return Err(Error::Other("no poster".into()));
+        }
+        let url = format!("https://image.tmdb.org/t/p/w154{path}");
+        self.http.send(true, |c| c.get(&url)).await
+    }
     async fn get(&self, path: &str, params: &[(&str, String)], ttl: i64) -> Result<Value> {
         let ck = format!("tmdb{path}?{}", params.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&"));
         if ttl > 0 {

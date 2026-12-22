@@ -1,10 +1,20 @@
 [workspace]
-members = ["core", "src-tauri"]
-resolver = "2"
+members = ["core", "desktop", "src-tauri"]
+resolver = "3"
 
 [profile.release]
 strip = true
-lto = "thin"
+lto = true
+codegen-units = 1
+opt-level = "s"
+
+# drawing and hashing stay at full speed
+[profile.release.package]
+i-slint-renderer-software = { opt-level = 3 }
+md-5 = { opt-level = 3 }
+sha1 = { opt-level = 3 }
+sha2 = { opt-level = 3 }
+crc32fast = { opt-level = 3 }
 
 [profile.dev]
 debug = "line-tables-only"

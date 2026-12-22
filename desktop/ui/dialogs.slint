@@ -1,0 +1,285 @@
+import { C, T, Bus, Txt, Hint, Caption, Btn, Chip, Tab, Pane, List, Table, Field, Select, Check, Labeled, Dialog, Foot } from "widgets.slint";
+import { S } from "state.slint";
+
+component Gap inherits Rectangle { horizontal-stretch: 1; min-width: 0; }
+
+/// Choose the right title: for ambiguous results and for manual correction.
+export component MatchDialog inherits Dialog {
+    title: "TMDB";
+    icon: "find";
+    w: 620px;
+    h: 640px;
+    init => { q.start(); }
+    VerticalLayout {
+        vertical-stretch: 0;
+        spacing: 2px;
+        if !S.dm-manual: Caption { text: T.t("unableIdentify"); }
+        for f in S.dm-files: HorizontalLayout {
+            alignment: start;
+            Caption { text: "• " + f.a; }
+            Caption { text: f.b; color: C.dim; }
+        }
+        if S.dm-rest != "": Caption { text: S.dm-rest; }
+    }
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: 8px;
+        Select { label: T.t("mode"); name: "dm-kind"; options: [T.t("movie"), T.t("episode")]; index: S.dm-kind; }
+        q := Field { label: T.t("title"); text <=> S.dm-q; enter: "d-search"; }
+        Btn { icon: S.dm-busy ? "busy" : "find"; text: T.t("search"); act: "d-search"; }
+    }
+    if S.dm-show-eps: HorizontalLayout {
+        vertical-stretch: 0;
+        alignment: start;
+        spacing: 8px;
+        Caption { text: T.t("season"); }
+        Field { label: T.t("season"); width: 56px; text <=> S.dm-season; name: "dm-eps"; }
+        Rectangle { width: 4px; }
+        Caption { text: T.t("episodeNo"); }
+        Field { label: T.t("episodeNo"); width: 96px; placeholder: "1,2 / 1-3"; text <=> S.dm-eps; name: "dm-eps"; }
+    }
+    HorizontalLayout {
+        vertical-stretch: 0;
+        alignment: start;
+        spacing: 4px;
+        Caption { text: T.t("bestMatchFor"); }
+        Caption { text: S.dm-q; font-weight: 700; }
+    }
+    List { name: "dm"; label: T.t("results"); rows: S.dm-rows; row-height: 72px; dark: false; empty: S.dm-empty; reveal: S.dm-reveal; vertical-stretch: 1; }
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: 10px;
+        Check { text: T.t("remember"); on: S.dm-remember; act: "d-remember"; }
+        Gap { }
+        Btn { icon: "ok"; primary: true; text: T.t("select"); enabled: S.dm-ok; act: "d-pick"; }
+        Btn { icon: "bad"; text: T.t(S.dm-manual ? "cancel" : "skip"); act: "dlg-close"; }
+        if S.dm-more > 0: Btn { text: T.t("skipAll") + " (" + (S.dm-more + 1) + ")"; act: "d-skip-all"; }
+    }
+}
+/// Several shows with one name on the Episodes page.
+export component FoundDialog inherits Dialog {
+    title: "TMDB";
+    icon: "find";
+    w: 520px;
+    h: 560px;
+    init => { l.focus(); }
+    l := List { name: "found"; label: T.t("results"); rows: S.found; row-height: 72px; dark: false; vertical-stretch: 1; }
+    Foot {
+        Btn { icon: "ok"; primary: true; text: T.t("select"); act: "d-found"; }
+        Btn { icon: "bad"; text: T.t("cancel"); act: "dlg-close"; }
+    }
+}
+export component FormatDialog inherits Dialog {
+    title: T.t(S.df-kind == 0 ? "movieFormat" : "tvFormat");
+    icon: "edit";
+    w: 820px;
+    close: "f-close";
+    init => { f.start(); }
+    Rectangle {
+        vertical-stretch: 0;
+        min-height: 36px;
+        background: C.deep;
+        border-width: 1px;
+        border-color: C.line;
+        accessible-role: text;
+        accessible-label: S.df-out;
+        VerticalLayout {
+            padding: 9px;
+            padding-left: 12px;
+            Text { text: S.df-out; color: S.df-ok ? C.ink : C.bad; wrap: word-wrap; accessible-role: none; }
+        }
+    }
+    f := Field { label: T.t("format"); mono: true; size: 14px; height: 37px; text <=> S.df-text; name: "df"; }
+    VerticalLayout {
+        vertical-stretch: 0;
+        Hint { text: T.t("syntaxHelp"); }
+        Hint {
+            font-family: "Cascadia Mono";
+            text: ".space('.') .ascii() .upper() .lower() .pad(2) .replace('a','b') .colon(' - ') .truncate(40)\n.default('x') .sort() .first()";
+        }
+    }
+    Labeled {
+        text: T.t("examples");
+        vertical-stretch: 0;
+        Rectangle {
+            background: C.deep;
+            border-width: 1px;
+            border-color: C.line;
+            VerticalLayout {
+                padding: 1px;
+                for x[i] in S.df-examples: Rectangle {
+                    height: 26px;
+                    background: et.has-hover ? #ffffff10 : transparent;
+                    accessible-role: button;
+                    accessible-label: x.a;
+                    accessible-action-default => { Bus.act("f-example", i); }
+                    et := TouchArea { clicked => { Bus.act("f-example", i); } }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 12px;
+                        Txt { text: x.a; color: #6cb2e4; font-family: "Cascadia Mono"; font-size: 12px; horizontal-stretch: 1; preferred-width: 10px; min-width: 0; }
+                        Txt { text: "… " + x.b; horizontal-stretch: 1; preferred-width: 10px; min-width: 0; }
+                    }
+                }
+            }
+        }
+    }
+    Labeled {
+        text: T.t("variables");
+        vertical-stretch: 0;
+        for line in S.df-vars: HorizontalLayout {
+            alignment: start;
+            spacing: 4px;
+            for v in line: Chip {
+                text: "{" + v.a + "}";
+                note: v.b;
+                clicked => {
+                    let at = Bus.insert(v.a, f.anchor, f.cursor);
+                    f.select(at, at);
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        vertical-stretch: 0;
+        spacing: 10px;
+        if !S.df-single: HorizontalLayout {
+            spacing: 4px;
+            Tab { text: T.t("movie"); on: S.df-kind == 0; clicked => { Bus.act("f-kind", 0); } }
+            Tab { text: T.t("episode"); on: S.df-kind == 1; clicked => { Bus.act("f-kind", 1); } }
+        }
+        Gap { }
+        Btn { icon: "bad"; text: T.t("cancel"); act: "f-close"; }
+        Btn { icon: "ok"; primary: true; text: T.t("useFormat"); enabled: S.df-ok; act: "f-use"; }
+    }
+}
+/// The single gate before any file is touched.
+export component ExecDialog inherits Dialog {
+    title: T.t(S.dx-bad-count > 0 ? "conflicts" : "confirmTitle");
+    icon: S.dx-bad-count > 0 ? "warn" : "go";
+    w: 760px;
+    h: min(620px, 260px + (S.dx-ready-count + S.dx-bad-count) * 24px);
+    init => { go.focus(); }
+    if S.dx-bad-count > 0: Caption { text: S.dx-bad-line; vertical-stretch: 0; }
+    if S.dx-bad-count > 0: List { name: "bad"; label: T.t("conflicts"); rows: S.dx-bad; row-height: 40px; vertical-stretch: 1; }
+    HorizontalLayout {
+        alignment: start;
+        vertical-stretch: 0;
+        Caption { text: S.dx-line; font-weight: 700; }
+        Caption { text: S.dx-rest; }
+    }
+    List { name: "ready"; label: T.t("newNames"); rows: S.dx-ready; row-height: 40px; vertical-stretch: 1; }
+    Foot {
+        Btn { icon: "bad"; text: T.t("cancel"); act: "dlg-close"; }
+        go := Btn {
+            icon: "ok";
+            primary: true;
+            text: T.t(S.dx-bad-count > 0 ? "skipConflicts" : "start") + " (" + S.dx-ready-count + ")";
+            enabled: S.dx-ready-count > 0;
+            act: "d-go";
+        }
+    }
+}
+export component ReportDialog inherits Dialog {
+    title: T.t("resultTitle");
+    icon: "info";
+    w: 760px;
+    h: 520px;
+    init => { b.focus(); }
+    Caption { text: S.dr-line; vertical-stretch: 0; }
+    List { name: "ops"; label: T.t("elements"); rows: S.dr-rows; row-height: 40px; vertical-stretch: 1; }
+    Foot { b := Btn { icon: "ok"; primary: true; text: T.t("close"); act: "dlg-close"; } }
+}
+export component HistoryDialog inherits Dialog {
+    title: T.t("history");
+    icon: "history";
+    w: 780px;
+    h: 660px;
+    init => { q.start(); }
+    HorizontalLayout {
+        vertical-stretch: 0;
+        Txt { text: S.dh-summary; horizontal-stretch: 1; }
+        q := Field { label: T.t("search"); placeholder: T.t("search"); width: 152px; text <=> S.dh-q; name: "dh"; }
+    }
+    Pane {
+        legend: T.t("sequences");
+        height: 216px;
+        Table { name: "batch"; label: T.t("sequences"); cols: S.dh-cols; rows: S.dh-batches; }
+    }
+    Pane {
+        legend: T.t("elements");
+        vertical-stretch: 1;
+        List { name: "ops"; label: T.t("elements"); rows: S.dh-ops; row-height: 40px; }
+    }
+    Foot {
+        Btn { icon: "clear"; text: T.t("undo"); enabled: S.dh-can-undo && !S.busy; act: "d-undo"; }
+        Btn { icon: "ok"; primary: true; text: T.t("close"); act: "dlg-close"; }
+    }
+}
+export component PresetDialog inherits Dialog {
+    title: T.t("editPresets");
+    icon: "preset";
+    w: 760px;
+    h: 460px;
+    init => { n.focus(); }
+    HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: 16px;
+        VerticalLayout {
+            width: 224px;
+            spacing: 8px;
+            n := List { name: "preset"; label: T.t("presets"); rows: S.dp-names; row-height: 26px; vertical-stretch: 1; }
+            Btn { text: T.t("newPreset"); act: "d-preset-new"; }
+            Btn { icon: "remove"; text: T.t("deletePreset"); enabled: S.dp-has; act: "d-preset-del"; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 12px;
+            if S.dp-has: Labeled { text: T.t("name"); Field { label: T.t("name"); text <=> S.dp-name; name: "dp"; } }
+            if S.dp-has: Labeled {
+                text: T.t("format");
+                HorizontalLayout {
+                    spacing: 8px;
+                    Field { label: T.t("format"); mono: true; text <=> S.dp-format; name: "dp"; }
+                    Btn { icon: "edit"; title: T.t("editFormat"); act: "d-preset-format"; }
+                }
+            }
+            if S.dp-has: HorizontalLayout {
+                spacing: 12px;
+                Labeled { text: T.t("mode"); preferred-width: 10px; Select { label: T.t("mode"); name: "dp-mode"; stretch: true; options: [T.t("automatic"), T.t("movie"), T.t("episode")]; index: S.dp-mode; } }
+                Labeled { text: T.t("defaultAction"); preferred-width: 10px; Select { label: T.t("defaultAction"); name: "dp-action"; stretch: true; options: S.actions; index: S.dp-action; } }
+                Labeled { text: T.t("language"); preferred-width: 10px; Select { label: T.t("language"); name: "dp-lang"; stretch: true; options: S.langs; index: S.dp-lang; } }
+            }
+            if S.dp-has: Labeled { text: T.t("destination"); hint: T.t("destHint"); Field { label: T.t("destination"); text <=> S.dp-dest; name: "dp"; } }
+        }
+    }
+    Foot {
+        Btn { icon: "bad"; text: T.t("cancel"); act: "dlg-close"; }
+        Btn { icon: "ok"; primary: true; text: T.t("save"); act: "d-preset-save"; }
+    }
+}
+export component NameDialog inherits Dialog {
+    title: T.t("editName");
+    icon: "edit";
+    w: 620px;
+    init => { n.start(); }
+    n := Field { label: T.t("newName"); text <=> S.dn-text; enter: "d-name"; }
+    Foot {
+        Btn { icon: "bad"; text: T.t("cancel"); act: "dlg-close"; }
+        Btn { icon: "ok"; primary: true; text: T.t("ok"); enabled: S.dn-text != ""; act: "d-name"; }
+    }
+}
+export component AskDialog inherits Dialog {
+    title: S.ask-title;
+    icon: "info";
+    w: 440px;
+    close: "ask-no";
+    init => { y.focus(); }
+    Text { text: S.ask-text; color: C.ink; wrap: word-wrap; }
+    Foot {
+        Btn { icon: "bad"; text: T.t("cancel"); act: "ask-no"; }
+        y := Btn { icon: "ok"; primary: true; text: S.ask-ok; act: "ask-yes"; }
+    }
+}

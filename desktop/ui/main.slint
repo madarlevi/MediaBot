@@ -1,0 +1,195 @@
+import { Ico } from "icons.slint";
+import { C, T, Bus, Txt, Caption, Btn, NavBtn, Spinner, ListRow, TableRow, Pair, Col, MenuRow } from "widgets.slint";
+import { S, Toast } from "state.slint";
+import { RenamePage, EpisodesPage, SubtitlesPage, ChecksumsPage, FilterPage, ListPage, SettingsPage } from "pages.slint";
+import { MatchDialog, FoundDialog, FormatDialog, ExecDialog, ReportDialog, HistoryDialog, PresetDialog, NameDialog, AskDialog } from "dialogs.slint";
+export { T, Bus, S, ListRow, TableRow, Pair, Col, MenuRow, Toast }
+
+component MenuLayer inherits Rectangle {
+    TouchArea {
+        clicked => { Bus.act("menu-close", 0); }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { Bus.act("menu-close", 0); } }
+        scroll-event => { accept }
+    }
+    init => { mf.focus(); }
+    mf := FocusScope {
+        key-pressed(e) => { Bus.key("menu", e.text, false); accept }
+        Rectangle {
+            x: max(8px, min(Bus.at-x, parent.width - self.width - 8px));
+            y: Bus.at-y + S.menu-h > parent.height - 8px ? max(8px, parent.height - S.menu-h - 8px) : Bus.at-y;
+            width: max(170px, ml.preferred-width);
+            height: S.menu-h;
+            background: #3e4245;
+            border-width: 1px;
+            border-color: #6a6e71;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: #00000080;
+            drop-shadow-offset-y: 5px;
+            accessible-role: list;
+            accessible-label: "menu";
+            ml := VerticalLayout {
+                padding: 4px;
+                alignment: start;
+                for m[i] in S.menu: Rectangle {
+                    height: m.kind == "sep" ? 7px : m.kind == "head" ? 30px : m.kind == "group" ? 22px : 26px;
+                    background: m.kind == "item" && (mt.has-hover || S.menu-cur == i) ? #4c5154 : transparent;
+                    accessible-role: button;
+                    accessible-enabled: m.kind == "item";
+                    accessible-label: m.text;
+                    accessible-action-default => { Bus.act("menu-pick", i); }
+                    if m.kind == "sep": Rectangle { height: 1px; background: #55595c; }
+                    if m.kind == "head": Rectangle { y: parent.height - 3px; height: 1px; background: #55595c; }
+                    HorizontalLayout {
+                        padding-left: m.kind == "item" && !S.menu-plain ? 14px : 6px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        if m.icon != "": VerticalLayout { alignment: center; Ico { n: m.icon; } }
+                        if m.kind != "sep": Caption { text: m.text; color: m.kind == "group" ? C.dim : m.kind == "item" && !S.menu-plain ? #6cb2e4 : C.ink; }
+                        Rectangle { horizontal-stretch: 1; }
+                        if m.on: Caption { text: "✓"; }
+                    }
+                    mt := TouchArea { enabled: m.kind == "item"; clicked => { Bus.act("menu-pick", i); } }
+                }
+            }
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "MediaBot";
+    icon: @image-url("../../src-tauri/icons/128x128.png");
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 960px;
+    min-height: 600px;
+    background: S.repaint ? #383b3f : C.base;
+    default-font-size: 13px;
+    default-font-family: "Segoe UI";
+    in-out property <length> ren-scroll;
+    Rectangle {
+        height: 48px;
+        y: 0;
+        background: C.head;
+        Rectangle { y: parent.height - 1px; height: 1px; background: #1d1e1f; }
+        Text {
+            x: 104px;
+            width: parent.width - 104px;
+            height: 100%;
+            text: T.t(["rename", "episodes", "subtitles", "checksums", "filter", "list", "settings"][S.nav]);
+            color: C.dim;
+            font-size: 22px;
+            font-weight: 300;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    Rectangle {
+        x: 8px;
+        y: 12px;
+        width: 94px;
+        height: root.height - 28px - 20px;
+        background: C.base;
+        border-width: 1px;
+        border-color: C.line;
+        drop-shadow-blur: 10px;
+        drop-shadow-color: #00000060;
+        VerticalLayout {
+            padding: 5px;
+            alignment: start;
+            for n[i] in ["rename", "episodes", "subtitles", "checksums", "filter", "list", "settings"]: NavBtn {
+                icon: n; text: T.t(n); on: S.nav == i; act: "nav"; arg: i;
+            }
+        }
+    }
+    Rectangle {
+        x: 102px;
+        y: 48px;
+        width: root.width - 102px;
+        height: root.height - 48px - 28px;
+        VerticalLayout {
+            padding: 16px;
+            padding-top: 12px;
+            if S.nav == 0: RenamePage { scroll <=> root.ren-scroll; }
+            if S.nav == 1: EpisodesPage { }
+            if S.nav == 2: SubtitlesPage { }
+            if S.nav == 3: ChecksumsPage { }
+            if S.nav == 4: FilterPage { }
+            if S.nav == 5: ListPage { }
+            if S.nav == 6: SettingsPage { }
+        }
+    }
+    // dialogs, in stacking order
+    if S.dlg == "match": MatchDialog { }
+    if S.dlg == "found": FoundDialog { }
+    if S.dlg == "exec": ExecDialog { }
+    if S.dlg == "report": ReportDialog { }
+    if S.dlg == "history": HistoryDialog { }
+    if S.dlg == "presets": PresetDialog { }
+    if S.dlg == "name": NameDialog { }
+    if S.fmt-open: FormatDialog { }
+    if S.ask-open: AskDialog { }
+    // above the dialogs, so a running undo can be cancelled
+    Rectangle {
+        y: root.height - 28px;
+        height: 28px;
+        background: C.head;
+        accessible-role: groupbox;
+        accessible-label: "status";
+        Rectangle { y: 0; height: 1px; background: C.line; }
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 12px;
+            if S.busy: VerticalLayout { alignment: center; Spinner { } }
+            if S.busy: Txt { text: S.job-label; width: 160px; }
+            if S.busy: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 256px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: C.deep;
+                    clip: true;
+                    Rectangle {
+                        x: S.job-pct < 0 ? (parent.width - self.width) * (0.5 + 0.5 * sin(mod(animation-tick() / 2s, 1) * 360deg)) : 0px;
+                        width: S.job-pct < 0 ? parent.width / 3 : parent.width * S.job-pct;
+                        border-radius: 4px;
+                        background: #6cb2e4;
+                    }
+                }
+            }
+            Txt { text: S.busy ? S.job-text : Bus.tip; color: C.dim; horizontal-stretch: 1; min-width: 0; }
+            if S.busy: VerticalLayout { alignment: center; Btn { height: 24px; text: T.t("cancel"); act: "cancel"; } }
+        }
+    }
+    if S.menu-open: MenuLayer { }
+    if S.drop-over: Rectangle {
+        x: 8px; y: 8px;
+        width: root.width - 16px;
+        height: root.height - 16px;
+        border-width: 2px;
+        border-color: #6cb2e4;
+    }
+    VerticalLayout {
+        x: (root.width - self.width) / 2;
+        y: 4px;
+        width: min(560px, self.preferred-width);
+        height: self.preferred-height;
+        spacing: 4px;
+        for t in S.toasts: Rectangle {
+            background: C.head;
+            border-width: 1px;
+            border-color: #15161a;
+            drop-shadow-blur: 14px;
+            drop-shadow-color: #000000a0;
+            HorizontalLayout {
+                padding: 12px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 12px;
+                VerticalLayout { alignment: center; Ico { n: t.error ? "warn" : "info"; s: 24px; } }
+                Text { text: t.text; accessible-role: text; color: C.ink; font-size: 13px; vertical-alignment: center; wrap: word-wrap; min-width: 0; }
+            }
+        }
+    }
+}

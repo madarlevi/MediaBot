@@ -1,0 +1,172 @@
+import { ListRow, TableRow, Pair, MenuRow, Col } from "widgets.slint";
+export struct Toast { text: string, error: bool }
+/// Everything Rust shows. Changes made by the user go back through Bus.
+export global S {
+    in property <int> nav;
+    in property <bool> busy;
+    in property <string> job-label;
+    in property <string> job-text;
+    in property <float> job-pct: -1;
+    in property <[Toast]> toasts;
+    in property <bool> drop-over;
+    in property <bool> repaint;
+    // menu
+    in property <bool> menu-open;
+    in property <[MenuRow]> menu;
+    in property <int> menu-cur: -1;
+    in property <bool> menu-plain;
+    in property <length> menu-h;
+    // dialogs
+    in property <string> dlg;
+    in property <bool> fmt-open;
+    in property <bool> ask-open;
+    in property <string> ask-title;
+    in property <string> ask-text;
+    in property <string> ask-ok;
+    // rename
+    in property <[ListRow]> ren-left;
+    in property <[ListRow]> ren-right;
+    in property <string> ren-count;
+    in property <string> ren-matched;
+    in property <int> ren-reveal: -1;
+    in property <bool> ren-any;
+    in property <bool> ren-sel;
+    in property <bool> ren-can-go;
+    in property <string> action-name;
+    in property <bool> setup;
+    in property <bool> insp;
+    in property <int> insp-tab;
+    in property <int> insp-state;
+    in property <string> insp-file;
+    in property <string> insp-match;
+    in property <string> insp-target;
+    in property <string> insp-text;
+    in property <[Pair]> insp-pairs;
+    in property <[Pair]> insp-media;
+    in property <image> insp-poster;
+    in property <string> insp-error;
+    // episodes
+    in-out property <string> ep-q;
+    in property <[string]> ep-seasons;
+    in property <int> ep-season;
+    in property <int> ep-lang;
+    in property <[string]> ep-tabs;
+    in property <int> ep-tab;
+    in property <[ListRow]> ep-rows;
+    in property <[ListRow]> found;
+    // subtitles
+    in-out property <string> sub-q;
+    in property <[string]> sub-langs;
+    in property <int> sub-lang;
+    in property <[ListRow]> sub-videos;
+    in property <[ListRow]> sub-results;
+    in property <string> sub-target;
+    in property <string> sub-empty;
+    in property <bool> sub-sel;
+    in property <bool> sub-can-load;
+    // checksums
+    in property <[ListRow]> sum-rows;
+    in property <int> sum-algo;
+    in property <bool> sum-can-save;
+    // filter
+    in property <[ListRow]> fil-rows;
+    in property <int> fil-count;
+    in property <int> fil-tab;
+    in property <[ListRow]> fil-groups;
+    in property <[ListRow]> fil-dupes;
+    in property <string> fil-note;
+    in property <string> fil-summary;
+    in property <[Col]> fil-cols;
+    in property <[TableRow]> fil-media;
+    // list
+    in-out property <string> lst-format;
+    in-out property <string> lst-from;
+    in-out property <string> lst-to;
+    in property <[ListRow]> lst-rows;
+    in property <string> lst-err;
+    // settings
+    in property <int> set-tab;
+    in property <[string]> langs;
+    in property <[string]> actions;
+    in property <int> set-ui;
+    in property <int> set-meta;
+    in property <bool> set-recursive;
+    in property <bool> set-remember;
+    in property <int> set-action;
+    in property <string> set-movie;
+    in property <string> set-tv;
+    in-out property <string> set-movie-dest;
+    in-out property <string> set-tv-dest;
+    in property <bool> has-tmdb;
+    in property <bool> has-os;
+    in property <bool> has-user;
+    in property <bool> has-pass;
+    in-out property <string> k-tmdb;
+    in-out property <string> k-os;
+    in-out property <string> k-user;
+    in-out property <string> k-pass;
+    in property <string> msg-tmdb;
+    in property <bool> ok-tmdb;
+    in property <string> msg-os;
+    in property <bool> ok-os;
+    in property <string> msg-ff;
+    in property <bool> ok-ff;
+    in property <bool> testing;
+    in property <bool> sub-hu;
+    in property <bool> sub-en;
+    in property <bool> sub-utf8;
+    in-out property <string> ffprobe;
+    in property <string> version;
+    // match dialog
+    in property <bool> dm-manual;
+    in property <[Pair]> dm-files;
+    in property <string> dm-rest;
+    in property <int> dm-kind;
+    in-out property <string> dm-q;
+    in-out property <string> dm-season;
+    in-out property <string> dm-eps;
+    in property <bool> dm-show-eps;
+    in property <[ListRow]> dm-rows;
+    in property <int> dm-reveal: -1;
+    in property <string> dm-empty;
+    in property <bool> dm-remember;
+    in property <int> dm-more;
+    in property <bool> dm-ok;
+    in property <bool> dm-busy;
+    // format editor
+    in property <int> df-kind;
+    in property <bool> df-single;
+    in-out property <string> df-text;
+    in property <string> df-out;
+    in property <bool> df-ok;
+    in property <[Pair]> df-examples;
+    in property <[[Pair]]> df-vars;
+    // confirmation and result
+    in property <int> dx-bad-count;
+    in property <int> dx-ready-count;
+    in property <[ListRow]> dx-bad;
+    in property <[ListRow]> dx-ready;
+    in property <string> dx-bad-line;
+    in property <string> dx-line;
+    in property <string> dx-rest;
+    in property <string> dr-line;
+    in property <[ListRow]> dr-rows;
+    // history
+    in property <string> dh-summary;
+    in-out property <string> dh-q;
+    in property <[Col]> dh-cols;
+    in property <[TableRow]> dh-batches;
+    in property <[ListRow]> dh-ops;
+    in property <bool> dh-can-undo;
+    // presets
+    in property <[ListRow]> dp-names;
+    in property <bool> dp-has;
+    in-out property <string> dp-name;
+    in-out property <string> dp-format;
+    in-out property <string> dp-dest;
+    in property <int> dp-mode;
+    in property <int> dp-action;
+    in property <int> dp-lang;
+    // name
+    in-out property <string> dn-text;
+}

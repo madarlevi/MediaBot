@@ -4,7 +4,7 @@ pid,path=int(sys.argv[1]),sys.argv[2]
 def dlg():
     r=[]
     win32gui.EnumWindows(lambda h,_: r.append(h) if win32process.GetWindowThreadProcessId(h)[1]==pid and win32gui.IsWindowVisible(h) and win32gui.GetClassName(h)=="#32770" else None,None); return r
-for _ in range(40):
+for _ in range(200): # the first dialog on a busy machine can take long
     if dlg(): break
     time.sleep(.2)
 h=dlg()[0]; time.sleep(.8); ed=[];bt=[]

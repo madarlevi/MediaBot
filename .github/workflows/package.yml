@@ -45,7 +45,7 @@ jobs:
         timeout-minutes: 8
         run: |
           # without /norestart a silent msiexec may restart the machine
-          msi() { MSYS_NO_PATHCONV=1 timeout 120 msiexec.exe "$1" out\\MediaBot-Setup.msi /qn /norestart /l* msi.log || { echo "msiexec $1: $?"; iconv -f UTF-16 -t UTF-8 msi.log | tail -40; exit 1; }; }
+          msi() { MSYS_NO_PATHCONV=1 timeout 120 msiexec.exe "$1" out\\MediaBot-Setup.msi /qn /norestart "/l*" msi.log || { echo "msiexec $1: $?"; iconv -f UTF-16 -t UTF-8 msi.log | tail -40; exit 1; }; }
           exe="/c/Program Files/MediaBot/mediabot.exe"
           msi /i
           node desktop/e2e/run.mjs "$(cygpath -m "$exe")" tools

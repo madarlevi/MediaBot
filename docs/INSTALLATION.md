@@ -5,7 +5,7 @@
 | File | Installs for | Admin rights |
 |---|---|---|
 | `MediaBot-Setup.exe` (recommended) | current user, `%LOCALAPPDATA%\MediaBot` | no |
-| `MediaBot-Portable.zip` | nobody; runs from any writable folder | no |
+| `MediaBot-Portable.zip` (not published yet) | nobody; runs from any writable folder | no |
 | `MediaBot-Setup.msi` | all users, Program Files | yes |
 
 The installers are **not code-signed**, so Windows SmartScreen may warn about an unknown publisher.

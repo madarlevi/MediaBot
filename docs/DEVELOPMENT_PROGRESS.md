@@ -34,7 +34,7 @@
 | First-run key prompt, key removal, About page | Verified | |
 | Settings, connection tests, Credential Manager | Verified | live TMDB: rejection of an invalid key only |
 | Linux keyring | Verified | GNOME Keyring; KWallet untested |
-| Hungarian and English interface | Verified | |
+| English and Hungarian interface, following the system | Verified | the language of the system is set by the test; the real one is read by the installed-copy check |
 | EXE installer: install, reinstall, start, uninstall | Verified | not code-signed |
 | Portable version | Verified | |
 | MSI installer | Implemented | content extracted and started; not installed |

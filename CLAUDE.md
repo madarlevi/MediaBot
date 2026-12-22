@@ -4,7 +4,7 @@ Native desktop app for Windows and Linux: `core/` (Rust logic), `desktop/` (Slin
 
 ## Commands
 - `bash tools/test-core.sh` core tests in parallel; `cargo test -p mediabot-desktop`
-- `cargo build -p mediabot-desktop && node desktop/e2e/run.mjs target/debug/mediabot.exe [rename|tools|scale]`
+- `cargo build -p mediabot-desktop && node desktop/e2e/run.mjs target/debug/mediabot.exe [rename|tools|english|scale]`
 - `cargo build --release -p mediabot-desktop`, then `bash packaging/windows/build.sh release` or `bash packaging/linux/build.sh release`
 
 ## Rules

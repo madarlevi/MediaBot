@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { crc32 } from "node:zlib";
 import { launch, sleep, until } from "./app.mjs";
 import * as mock from "./mock.mjs";
 const [exe, ...only] = process.argv.slice(2);
@@ -20,7 +21,7 @@ const ls = (d) =>
     .map((f) => f.replaceAll("\\", "/"))
     .sort();
 const results = [];
-async function scenario(name, body) {
+async function scenario(name, body, locale = "hu-HU") {
   if (only.length && !only.includes(name)) return;
   const dir = path.join(root, name),
     media = path.join(dir, "media"),
@@ -33,6 +34,7 @@ async function scenario(name, body) {
     MEDIABOT_TMDB_URL: `${m.url}/3`,
     MEDIABOT_OS_URL: `${m.url}/os`,
     MEDIABOT_TVDB_URL: `${m.url}/tvdb`,
+    MEDIABOT_LOCALE: locale,
     MEDIABOT_TMDBKEY: "test-key",
     MEDIABOT_OSKEY: "os-key",
     MEDIABOT_OSUSER: "u",
@@ -99,12 +101,12 @@ const rename = () =>
     await c.start({ MEDIABOT_TVDBKEY: "tvdb-key" });
     await c.step("starts empty", async (a) => {
       assert.deepEqual(await a.rows("Eredeti fájlok"), []);
-      await a.shot(`${shots}/rename-empty.png`);
+      await a.shot(`${shots}/hu/rename-empty.png`);
     });
     await c.step("load menu opens", async (a) => {
       await a.click("Betöltés");
       await a.at("Mappa kiválasztása");
-      await a.shot(`${shots}/load-menu.png`);
+      await a.shot(`${shots}/hu/load-menu.png`);
       await a.key("Escape");
     });
     await c.step("drop a folder", async (a) => {
@@ -138,7 +140,7 @@ const rename = () =>
       await a.fill("ID vagy link", "https://www.imdb.com/title/tt0133093/");
       await a.click("Keresés");
       await until(async () => (await a.rows("Találatok")).some((r) => r.includes("1999")), "by IMDb link");
-      await a.shot(`${shots}/not-found-id.png`);
+      await a.shot(`${shots}/hu/not-found-id.png`);
       await a.click("Kihagy");
     });
     await c.step("ambiguous title asks with years", async (a) => {
@@ -146,7 +148,7 @@ const rename = () =>
       const r = await a.rows("Találatok");
       assert.match(r.join("|"), /2021/);
       assert.match(r.join("|"), /1984/);
-      await a.shot(`${shots}/disambiguation.png`);
+      await a.shot(`${shots}/hu/disambiguation.png`);
       await a.row(
         "Találatok",
         r.findIndex((x) => x.includes("2021")),
@@ -169,16 +171,16 @@ const rename = () =>
       ])
         assert.ok(r.includes(n), `${n} missing in\n${r}`);
       await a.row("Eredeti fájlok", 4);
-      await a.shot(`${shots}/rename-matched.png`);
+      await a.shot(`${shots}/hu/rename-matched.png`);
     });
     await c.step("inspector shows metadata and media", async (a) => {
       await a.click("Részletek");
       await a.click("Metaadatok");
       await a.see("Rendező");
-      await a.shot(`${shots}/inspector-metadata.png`);
+      await a.shot(`${shots}/hu/inspector-metadata.png`);
       await a.click("Média");
       await a.see("1280×720");
-      await a.shot(`${shots}/inspector-media.png`);
+      await a.shot(`${shots}/hu/inspector-media.png`);
       await a.click("Részletek");
     });
     await c.step("format editor previews live and rejects bad syntax", async (a) => {
@@ -191,7 +193,7 @@ const rename = () =>
         async () => (await a.tree()).some((e) => e.type === "Text" && /^\S+\.\d{4} (720|1080)p$/.test(e.name)),
         "preview",
       );
-      await a.shot(`${shots}/format-editor.png`);
+      await a.shot(`${shots}/hu/format-editor.png`);
       await a.fill("Formátum neve", "Saját kiadás");
       await a.click("Formátum mentése");
       await until(async () => (await a.value("Mentett formátumok")) === "Saját kiadás", "saved format selected");
@@ -200,7 +202,7 @@ const rename = () =>
       await until(async () => (await a.value("Formátum")).startsWith("{n.ascii()"), "built-in format");
       await a.pick("Mentett formátumok", "Saját kiadás");
       await until(async () => (await a.value("Formátum")) === "{n.ascii().space('.')}.{y}< {vf}>", "own format back");
-      await a.shot(`${shots}/format-saved.png`);
+      await a.shot(`${shots}/hu/format-saved.png`);
       await a.click("Sorozatepizód");
       await until(async () => (await a.value("Mentett formátumok")) === "Válassz…", "series have their own list");
       await a.click("Film");
@@ -209,7 +211,7 @@ const rename = () =>
     await c.step("cancelled confirmation changes nothing", async (a) => {
       await a.click("Átnevezés", { where: "big" });
       await a.see("Megerősítés");
-      await a.shot(`${shots}/confirm.png`);
+      await a.shot(`${shots}/hu/confirm.png`);
       await a.click("Mégse");
       assert.deepEqual(c.files(), before);
     });
@@ -233,10 +235,10 @@ const rename = () =>
     await c.step("history and undo restore everything", async (a) => {
       await a.click("Előzmények");
       await a.see("feldolgozva 1 műveletben");
-      await a.shot(`${shots}/history.png`);
+      await a.shot(`${shots}/hu/history.png`);
       await a.click("Művelet visszavonása");
       await a.see("Visszaállítsam");
-      await a.shot(`${shots}/undo-confirm.png`);
+      await a.shot(`${shots}/hu/undo-confirm.png`);
       await a.click("Művelet visszavonása");
       await a.see("Visszavonva");
       await a.idle();
@@ -256,7 +258,7 @@ const rename = () =>
       await a.see("Már létezik ilyen nevű fájl");
       await a.click("Átnevezés", { where: "big" });
       await a.see("nem dolgozható fel");
-      await a.shot(`${shots}/conflicts.png`);
+      await a.shot(`${shots}/hu/conflicts.png`);
       await a.click("Ezek kihagyása és folytatás");
       await a.see("fájl feldolgozva");
       await a.idle();
@@ -291,10 +293,10 @@ const rename = () =>
       await a.shift(() => a.click("Párosítás"));
       await a.see("Melyik címhez tartoznak");
       await until(async () => (await a.rows("Találatok")).length === 1, "own title searched");
-      await a.shot(`${shots}/shift-title.png`);
+      await a.shot(`${shots}/hu/shift-title.png`);
       await a.pick("Szolgáltató", "TheTVDB");
       await until(async () => (await a.rows("Találatok")).some((r) => r.includes("TVDB: Breaking Bad")), "found on TheTVDB");
-      await a.shot(`${shots}/match-tvdb.png`);
+      await a.shot(`${shots}/hu/match-tvdb.png`);
       await a.click("Kiválaszt");
       await a.see("Zzyzx.Unknown.Thing.2020");
       await a.fill("Cím", "Firefly");
@@ -316,7 +318,7 @@ const rename = () =>
       await a.drop([path.join(c.media, "Inception.2010.1080p.BluRay.x264-GRP.mkv")]);
       await until(async () => (await a.rows("Eredeti fájlok")).length === 1, "1 row");
       await a.click("Adatok lekérése");
-      await a.shot(`${shots}/fetch-menu.png`);
+      await a.shot(`${shots}/hu/fetch-menu.png`);
       await a.click("TheTVDB");
       await a.idle();
       await until(async () => (await a.rows("Új nevek"))[0].includes("Eredet (2010)"), "film from TheTVDB");
@@ -327,7 +329,7 @@ const rename = () =>
       await a.drop([path.join(c.media, "Breaking.Bad.S01E01.720p.HDTV.x264.mkv")]);
       await until(async () => (await a.rows("Eredeti fájlok")).length === 1, "1 row");
       await a.click("Sablonok");
-      await a.shot(`${shots}/presets-menu.png`);
+      await a.shot(`${shots}/hu/presets-menu.png`);
       await a.click("Plex – sorozatok");
       await a.idle();
       await a.see("Season 01");
@@ -335,7 +337,7 @@ const rename = () =>
       await a.click("Másolás");
       await a.idle();
       await sleep(300);
-      await a.shot(`${shots}/organize-copy.png`);
+      await a.shot(`${shots}/hu/organize-copy.png`);
       await a.click("Másolás", { where: "big" });
       await a.click("Indítás");
       await a.see("1 fájl feldolgozva");
@@ -355,7 +357,7 @@ const rename = () =>
       await a.click("Sablonok szerkesztése");
       await a.click("Új sablon");
       await a.fill("Név", "Saját sablon");
-      await a.shot(`${shots}/preset-editor.png`);
+      await a.shot(`${shots}/hu/preset-editor.png`);
       await a.click("Mentés");
       await a.click("Sablonok");
       await a.at("Saját sablon");
@@ -395,7 +397,7 @@ const tools = () =>
       await a.key("Enter");
       await a.see("1x01 - Egyenesen át");
       await a.see("1x02 - Cat's in the Bag...");
-      await a.shot(`${shots}/episodes.png`);
+      await a.shot(`${shots}/hu/episodes.png`);
     });
     await c.step("typing in a field: letters, caret, delete", async (a) => {
       const box = await a.at("Sorozat címe", { type: ["Edit"] });
@@ -430,7 +432,7 @@ const tools = () =>
       const r = await a.rows("Találatok");
       assert.match(r[0], /pontos fájlegyezés/);
       assert.match(r[1], /gépi fordítás/);
-      await a.shot(`${shots}/subtitles.png`);
+      await a.shot(`${shots}/hu/subtitles.png`);
       await a.click("Letöltés");
       await a.see("Mentve:");
       const s = fs.readFileSync(path.join(c.media, "The.Matrix.1999.720p.BRRip.x264.hu.srt"), "utf8");
@@ -470,31 +472,31 @@ const tools = () =>
       await a.drop([sfv]);
       await until(async () => (await a.rows("Ellenőrzés")).length === 3, "3 rows");
       assert.match((await a.rows("Ellenőrzés"))[1], /≠/);
-      await a.shot(`${shots}/checksums.png`);
+      await a.shot(`${shots}/hu/checksums.png`);
     });
     await c.step("duplicates", async (a) => {
       await nav(a, "Szűrő");
       await a.drop([c.media]);
       await a.see("*.mkv");
-      await a.shot(`${shots}/filter-types.png`);
+      await a.shot(`${shots}/hu/filter-types.png`);
       await a.click("Duplikátumok");
       await a.click("Duplikátumok keresése");
       await a.see("2 példány");
       await a.see("1 csoport");
-      await a.shot(`${shots}/duplicates.png`);
+      await a.shot(`${shots}/hu/duplicates.png`);
     });
     await c.step("media info table", async (a) => {
       await a.click("Médiaadatok");
       await a.click("Médiaadatok beolvasása");
       await a.see("1280×720");
-      await a.shot(`${shots}/media-info.png`);
+      await a.shot(`${shots}/hu/media-info.png`);
     });
     await c.step("list generator", async (a) => {
       await nav(a, "Lista");
       await a.see("Lista - 01");
       await a.fill("Formátum", "{i.pad(3)}. rész");
       await a.see("012. rész");
-      await a.shot(`${shots}/list.png`);
+      await a.shot(`${shots}/hu/list.png`);
     });
     await c.step("batch download fills only the missing subtitles", async (a) => {
       const had = c.files().filter((f) => f.endsWith(".srt"));
@@ -512,7 +514,7 @@ const tools = () =>
     });
     await c.step("settings: connection tests and secrets", async (a) => {
       await nav(a, "Beállítások");
-      await a.shot(`${shots}/settings-general.png`);
+      await a.shot(`${shots}/hu/settings-general.png`);
       await a.click("Szolgáltatók");
       await a.click("Mentés és teszt");
       await a.see("A kapcsolat működik");
@@ -523,7 +525,7 @@ const tools = () =>
       await a.click("Mentés és teszt", { nth: 1 });
       await until(async () => (await a.text()).split("A kapcsolat működik").length > 2, "both services work");
       await until(async () => !(await a.text()).includes("Nincs beállítva: TheTVDB"), "old message gone", 12000);
-      await a.shot(`${shots}/settings-providers.png`);
+      await a.shot(`${shots}/hu/settings-providers.png`);
       await a.scroll(580, 500, -1200);
       await a.click("Mentés és teszt", { nth: 2 });
       await a.see("ma még 20 letöltés");
@@ -553,20 +555,27 @@ const tools = () =>
       await a.click("Névjegy");
       await a.see("Verzió");
       await a.see("TMDB API-t használja");
-      await a.shot(`${shots}/about.png`);
+      await a.shot(`${shots}/hu/about.png`);
       await nav(a, "Átnevezés");
       await a.see("Még egy lépés");
-      await a.shot(`${shots}/first-run.png`);
+      await a.shot(`${shots}/hu/first-run.png`);
       await a.click("Kulcsok megadása");
       await a.see("TMDB API-kulcs");
     });
-    await c.step("English interface", async (a) => {
+    await c.step("the interface follows the system until a language is chosen", async (a) => {
       await a.click("Általános");
+      assert.equal(await a.value("Felület nyelve"), "Rendszer nyelve");
       await a.pick("Felület nyelve", "English");
       await a.see("Interface language");
       await nav(a, "Rename");
       await a.see("Original Files");
-      await a.shot(`${shots}/rename-english.png`);
+      await sleep(400);
+      await a.close();
+      const b = await c.start();
+      await b.see("Original Files");
+      await nav(b, "Settings");
+      await b.pick("Interface language", "System language");
+      await b.see("Felület nyelve");
     });
   });
 
@@ -586,83 +595,83 @@ const scale = () =>
     await c.step("10,000 files load and match without freezing the UI", async (a) => {
       await a.send("gap");
       await a.drop([big]);
-      await a.see("10000 fájl", 30000);
-      await a.click("Párosítás");
-      await a.see("10000 / 10000 azonosítva", 60000);
+      await a.see("10000 files", 30000);
+      await a.click("Match");
+      await a.see("10000 of 10000 matched", 60000);
       await a.idle(60000);
       gap = await a.send("gap");
-      console.log(`     longest UI pause ${gap} ms, rows drawn ${(await a.items("Eredeti fájlok")).length}`);
+      console.log(`     longest UI pause ${gap} ms, rows drawn ${(await a.items("Original Files")).length}`);
       assert.ok(gap < 1500, `UI blocked for ${gap} ms`);
     });
     await c.step("duplicate targets are all flagged", async (a) => {
-      await a.see("Több fájl kapná ugyanezt a nevet", 30000);
+      await a.see("Several files would get this name", 30000);
       await a.shot(`${shots}/scale-10000.png`);
     });
     await c.step("the reason stays readable in the smallest window", async (a) => {
-      const reason = async () => (await a.tree()).find((e) => e.name.includes("Több fájl kapná"));
-      const before = (await a.list("Új nevek")).w;
+      const reason = async () => (await a.tree()).find((e) => e.name.includes("Several files would"));
+      const before = (await a.list("New Names")).w;
       await a.send("size", 976, 640);
-      await until(async () => (await a.list("Új nevek")).w < before || before < 400, "smaller");
+      await until(async () => (await a.list("New Names")).w < before || before < 400, "smaller");
       assert.ok((await reason())?.w >= 100, `reason is ${(await reason())?.w} pixels wide`);
-      await a.shot("testdata/shots/small-window.png");
+      await a.shot(`${shots}/small-window.png`);
     });
     await c.step("unique names, rename 10,000, cancel midway, report is exact, undo", async (a) => {
-      await a.click("Formátum szerkesztése");
-      await a.click("Sorozatepizód");
-      await a.fill("Formátum", "{n} - {s00e00} {fn}");
-      await a.click("Formátum használata");
+      await a.click("Edit Format");
+      await a.click("TV episode");
+      await a.fill("Format", "{n} - {s00e00} {fn}");
+      await a.click("Use Format");
       await a.idle();
-      await until(async () => !(await a.text()).includes("Több fájl kapná"), "no conflicts", 30000);
-      await a.click("Átnevezés", { where: "big" });
-      await a.click("Indítás");
-      await a.at("Mégse", { where: "status" });
+      await until(async () => !(await a.text()).includes("Several files would"), "no conflicts", 30000);
+      await a.click("Rename", { where: "big" });
+      await a.click("Start");
+      await a.at("Cancel", { where: "status" });
       await underway();
-      await a.click("Mégse", { where: "status" });
-      await a.see("Eredmény", 30000);
+      await a.click("Cancel", { where: "status" });
+      await a.see("Result", 30000);
       const t = await a.text();
-      const [, d, s] = /(\d+) kész, 0 hibás, (\d+) kihagyva/.exec(t).map(Number);
+      const [, d, s] = /(\d+) done, 0 failed, (\d+) skipped/.exec(t).map(Number);
       const real = fs.readdirSync(big).filter((f) => / - S01E0/.test(f)).length;
       console.log(`     cancelled after ${d}, skipped ${s}, on disk ${real}`);
       assert.equal(d, real);
       assert.equal(d + s, 10000);
       assert.ok(d > 0 && d < 10000);
       await a.shot(`${shots}/partial-result.png`);
-      await a.click("Bezárás");
-      await a.click("Előzmények");
-      await a.click("Művelet visszavonása");
-      await a.see("Visszaállítsam");
-      await a.click("Művelet visszavonása");
-      await a.see("Visszavonva", 60000);
+      await a.click("Close");
+      await a.click("History");
+      await a.click("Undo operation");
+      await a.see("Restore the original state");
+      await a.click("Undo operation");
+      await a.see("Undone", 60000);
       assert.equal(fs.readdirSync(big).filter((f) => / - S01E0/.test(f)).length, 0);
-      await a.click("Bezárás");
+      await a.click("Close");
     });
     await c.step("killed mid-batch: next start reconciles and can undo", async (a) => {
-      await a.click("Átnevezés", { where: "big" });
-      await a.click("Indítás");
-      await a.at("Mégse", { where: "status" });
+      await a.click("Rename", { where: "big" });
+      await a.click("Start");
+      await a.at("Cancel", { where: "status" });
       await underway();
       a.child.kill();
       await new Promise((r) => a.child.once("exit", r));
       await sleep(500);
       const n = moved();
       const b = await c.start();
-      await b.see("félbeszakadt");
-      await b.click("Előzmények");
+      await b.see("was interrupted");
+      await b.click("History");
       const row = (
         await until(async () => {
-          const r = await b.rows("Műveletek");
+          const r = await b.rows("Operations");
           return r.length && r;
         }, "history rows")
       )[0];
       console.log(`     on disk ${n}, journal: ${row}`);
       assert.ok(n > 0 && n < 10000);
       assert.ok(row.includes(` ${n}/`), row);
-      await b.click("Művelet visszavonása");
-      await b.see("Visszaállítsam");
-      await b.click("Művelet visszavonása");
-      await b.see("Visszavonva", 60000);
+      await b.click("Undo operation");
+      await b.see("Restore the original state");
+      await b.click("Undo operation");
+      await b.see("Undone", 60000);
       assert.equal(fs.readdirSync(big).filter((f) => / - S01E0/.test(f)).length, 0);
-      await b.click("Bezárás");
+      await b.click("Close");
     });
     await c.step("network path (admin share)", async () => {
       const a = c.app,
@@ -673,17 +682,255 @@ const scale = () =>
         return;
       }
       await a.drop([unc]);
-      await until(async () => (await a.rows("Eredeti fájlok"))[0]?.includes("Inception"), "row");
-      await a.click("Párosítás");
+      await until(async () => (await a.rows("Original Files"))[0]?.includes("Inception"), "row");
+      await a.click("Match");
       await a.idle();
-      await a.see("Eredet (2010)");
-      await a.click("Átnevezés", { where: "big" });
-      await a.click("Indítás");
-      await a.see("1 fájl feldolgozva");
-      assert.ok(fs.existsSync(path.join(c.media, "Eredet (2010).mkv")));
+      await a.see("Inception (2010)");
+      await a.click("Rename", { where: "big" });
+      await a.click("Start");
+      await a.see("1 file processed");
+      assert.ok(fs.existsSync(path.join(c.media, "Inception (2010).mkv")));
       console.log("     renamed over UNC");
     });
-  });
+  }, "en-US");
+
+// Everything once more in English, as a new user on an English system sees it. The pictures in the documentation come from here.
+const english = () =>
+  scenario(
+    "english",
+    async (c) => {
+      for (const f of [
+        "Inception.2010.1080p.BluRay.x264-GRP.mkv",
+        "The.Matrix.1999.720p.BRRip.x264.mkv",
+        "Dune.mkv",
+        "Breaking.Bad.S01E01.720p.HDTV.x264.mkv",
+        "Breaking.Bad.S01E02.720p.HDTV.x264.mkv",
+        "Game.of.Thrones.S01E01E02.1080p.mkv",
+        "The Office US - 2x04 - The Fire.mkv",
+        "Zzyzx.Unknown.Thing.2020.mkv",
+      ])
+        c.add(f);
+      const before = c.files();
+      const nav = (a, n) => a.click(n, { type: ["TabItem"] });
+      const shot = async (a, n) => {
+        // pictures for the documentation wait until messages at the top are gone
+        const message = async () =>
+          (await a.tree()).some((e) => e.y < 60 && /^(\d+ of \d+ matched|\d+ files? processed|Saved|Undone.*)$/.test(e.name));
+        if (process.env.MEDIABOT_SHOTS) await until(async () => !(await message()), "messages gone");
+        await a.shot(`${shots}/${n}.png`);
+      };
+      const only = async (a, ...names) => {
+        await a.click("Clear");
+        await a.drop(names.map((n) => path.join(c.media, n)));
+        await until(async () => (await a.rows("Original Files")).length === names.length, "rows");
+      };
+      const some = (a, list, s) => until(async () => (await a.rows(list)).some((r) => r.includes(s)), `${s} in ${list}`);
+      await c.start({ MEDIABOT_TMDBKEY: "", MEDIABOT_OSKEY: "" });
+      await c.step("first start in the language of the system", async (a) => {
+        await a.see("One step left:");
+        await shot(a, "first-run");
+        await a.click("Set up keys");
+        await a.see("TMDB API key");
+        await a.close();
+        c.app = await c.start({ MEDIABOT_TVDBKEY: "tvdb-key" });
+      });
+      await c.step("match", async (a) => {
+        await shot(a, "rename-empty");
+        await a.click("Load");
+        await a.at("Select Folder");
+        await shot(a, "load-menu");
+        await a.key("Escape");
+        await a.drop([c.media]);
+        await until(async () => (await a.rows("Original Files")).length === 8, "8 rows");
+        await a.click("Match");
+        await a.see("Unable to uniquely identify");
+        const r = await a.rows("Results");
+        await shot(a, "disambiguation");
+        await a.row(
+          "Results",
+          r.findIndex((x) => x.includes("2021")),
+        );
+        await a.click("Select");
+        await a.see("Nothing was found");
+        await shot(a, "not-found-id");
+        await a.click("Skip");
+        await a.idle();
+        const n = (await a.rows("New Names")).join("\n");
+        for (const x of [
+          "Inception (2010)",
+          "The Matrix (1999)",
+          "Dune (2021)",
+          "Breaking Bad - S01E01 - Pilot",
+          "Game of Thrones - S01E01-E02 - Winter Is Coming",
+          "The Office - S02E04 - The Fire",
+          "No match found",
+        ])
+          assert.ok(n.includes(x), `${x} missing in\n${n}`);
+        await a.row("Original Files", 4);
+        await shot(a, "rename-matched");
+      });
+      await c.step("inspector", async (a) => {
+        await a.click("Inspect");
+        await a.click("Metadata");
+        await a.see("Director");
+        await shot(a, "inspector-metadata");
+        await a.click("Media");
+        await a.see("1280×720");
+        await shot(a, "inspector-media");
+        await a.click("Inspect");
+      });
+      await c.step("format editor", async (a) => {
+        await a.click("Edit Format");
+        await a.see("Examples");
+        await a.fill("Format", "{n.ascii().space('.')}.{y}< {vf}>");
+        await a.see("episode title");
+        await sleep(200);
+        await shot(a, "format-editor");
+        await a.fill("Name of the format", "My release");
+        await a.click("Save format");
+        await until(async () => (await a.value("Saved formats")) === "My release", "saved");
+        await shot(a, "format-saved");
+        await a.click("TV episode");
+        assert.ok(!(await a.text()).includes("évad"));
+        await a.click("Movie");
+        await a.click("Cancel");
+      });
+      await c.step("rename, history, undo", async (a) => {
+        await a.click("Rename", { where: "big" });
+        await a.see("Rename: 7 files");
+        await shot(a, "confirm");
+        await a.click("Start");
+        await a.see("7 files processed");
+        await a.idle();
+        assert.ok(c.files().includes("The Matrix (1999).mkv"));
+        await a.click("History");
+        await a.see("7 files processed in 1 operation");
+        await shot(a, "history");
+        await a.click("Undo operation");
+        await a.see("Restore the original state of 7 files");
+        await shot(a, "undo-confirm");
+        await a.click("Undo operation");
+        await a.see("Undone: 7 files");
+        await a.idle();
+        assert.deepEqual(c.files(), before);
+        await a.click("Close");
+      });
+      await c.step("conflict", async (a) => {
+        c.add("Inception (2010).mkv", "existing");
+        await only(a, "Inception.2010.1080p.BluRay.x264-GRP.mkv", "The.Matrix.1999.720p.BRRip.x264.mkv");
+        await a.click("Match");
+        await a.idle();
+        await a.click("Rename", { where: "big" });
+        await a.see("1 file cannot be processed");
+        await shot(a, "conflicts");
+        await a.click("Cancel");
+        assert.equal(fs.readFileSync(path.join(c.media, "Inception (2010).mkv"), "utf8"), "existing");
+        fs.rmSync(path.join(c.media, "Inception (2010).mkv"));
+      });
+      await c.step("Shift + Match, TheTVDB and its menu", async (a) => {
+        await only(a, "Breaking.Bad.S01E01.720p.HDTV.x264.mkv");
+        await a.shift(() => a.click("Match"));
+        await a.see("Which title are these files?");
+        await until(async () => (await a.rows("Results")).length === 1, "title searched");
+        await shot(a, "shift-title");
+        await a.pick("Service", "TheTVDB");
+        await some(a, "Results", "TVDB: Breaking Bad");
+        await shot(a, "match-tvdb");
+        await a.click("Select");
+        await a.idle();
+        await some(a, "New Names", "S01E01 - Pilot");
+        await a.click("Fetch Data");
+        await a.at("TheTVDB");
+        await shot(a, "fetch-menu");
+        await a.key("Escape");
+      });
+      await c.step("presets and folders", async (a) => {
+        await a.click("Presets");
+        await a.at("Plex – movies");
+        await shot(a, "presets-menu");
+        await a.click("Plex – series");
+        await a.idle();
+        await a.see("Season 01");
+        await a.click("Move", { nth: 1 });
+        await a.click("Copy");
+        await a.idle();
+        await sleep(300);
+        await shot(a, "organize-copy");
+        await a.click("Presets");
+        await a.click("Edit Presets");
+        await a.click("New preset");
+        await a.fill("Name", "My preset");
+        await shot(a, "preset-editor");
+        await a.key("Escape");
+      });
+      await c.step("episodes and subtitles", async (a) => {
+        await nav(a, "Episodes");
+        await a.fill("TV series name", "Breaking Bad");
+        await a.key("Enter");
+        await a.see("1x01 - Pilot");
+        await shot(a, "episodes");
+        await nav(a, "Subtitles");
+        await a.drop([c.media]);
+        await until(async () => (await a.rows("Videos")).length === 8, "videos");
+        const i = (await a.rows("Videos")).findIndex((r) => r.includes("Matrix"));
+        await a.row("Videos", i, { n: 2 });
+        await some(a, "Results", "hearing impaired");
+        await shot(a, "subtitles");
+      });
+      await c.step("tools", async (a) => {
+        c.add("copies/Dune copy.mkv");
+        await nav(a, "Checksums");
+        const film = "Inception.2010.1080p.BluRay.x264-GRP.mkv";
+        const sum = crc32(fs.readFileSync(path.join(c.media, film))).toString(16).padStart(8, "0");
+        await a.drop([c.add("check.sfv", `${film} ${sum}\r\nDune.mkv 00000000\r\nmissing.mkv 11111111\r\n`)]);
+        await until(async () => (await a.rows("Checksums")).length === 3, "3 rows");
+        await a.see("The file no longer exists");
+        await a.idle();
+        await shot(a, "checksums");
+        await nav(a, "Filter");
+        await a.drop([c.media]);
+        await a.see("*.mkv");
+        await shot(a, "filter-types");
+        await a.click("Duplicates");
+        await a.click("Find duplicates");
+        await a.see("9 copies");
+        await a.see("1 group,");
+        await shot(a, "duplicates");
+        await a.click("Media info");
+        await a.click("Read media info");
+        await a.see("1280×720");
+        await a.idle();
+        await shot(a, "media-info");
+        await nav(a, "List");
+        await a.see("List - 01");
+        await shot(a, "list");
+      });
+      await c.step("settings", async (a) => {
+        await nav(a, "Settings");
+        assert.equal(await a.value("Interface language"), "System language");
+        assert.equal(await a.value("Metadata language"), "English");
+        await shot(a, "settings-general");
+        await a.click("Providers");
+        await a.click("Save and test");
+        await a.see("Connection works");
+        await shot(a, "settings-providers");
+        await a.click("About");
+        await a.see("Version");
+        await shot(a, "about");
+      });
+      await c.step("no Hungarian text on any page", async (a) => {
+        // the language's own name, and the title bar, which Windows words itself
+        const frame = ["Magyar", "Rendszer menüsora", "Kis méret", "Teljes méret", "Bezárás"];
+        for (const p of ["Rename", "Episodes", "Subtitles", "Checksums", "Filter", "List", "Settings"]) {
+          await nav(a, p);
+          await sleep(150);
+          const odd = (await a.text()).split("\n").filter((l) => !frame.includes(l) && !l.startsWith("©") && /[áéíóöőúüű]/i.test(l));
+          assert.deepEqual(odd, [], p);
+        }
+      });
+    },
+    "en-US",
+  );
 
 // Only on request (`run.mjs <exe> trash`): it leaves one tiny file in the real Recycle Bin.
 const trash = () =>
@@ -713,7 +960,7 @@ const trash = () =>
       });
 
 const t0 = Date.now();
-await Promise.all([rename(), tools(), scale(), trash()]);
+await Promise.all([rename(), tools(), english(), scale(), trash()]);
 const bad = results.filter((r) => !r[2]).length;
 console.log(`\n${results.length - bad} passed, ${bad} failed in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 process.exit(bad ? 1 : 0);

@@ -23,6 +23,13 @@ pub fn data_folder() -> Option<PathBuf> {
     }
     profile()
 }
+/// The language of the system. A test run can name one, so that it does not depend on the machine.
+pub fn locale() -> String {
+    std::env::var_os("MEDIABOT_DATA")
+        .and_then(|_| std::env::var("MEDIABOT_LOCALE").ok())
+        .or_else(sys_locale::get_locale)
+        .unwrap_or_default()
+}
 /// End-to-end tests cannot drag files from Explorer, so in test mode lines on standard input stand in for a drop:
 /// paths separated by tabs.
 pub fn test_input() {

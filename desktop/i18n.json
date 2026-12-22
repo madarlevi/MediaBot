@@ -150,6 +150,7 @@
   "providers": ["Providers","Szolgáltatók"],
   "advanced": ["Advanced","Speciális"],
   "uiLanguage": ["Interface language","Felület nyelve"],
+  "systemLanguage": ["System language","Rendszer nyelve"],
   "metaLanguage": ["Metadata language","Metaadatok nyelve"],
   "recursive": ["Scan subfolders","Almappák beolvasása"],
   "rememberMatches": ["Remember manual matches","Kézi találatok megjegyzése"],

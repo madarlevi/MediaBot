@@ -1,6 +1,6 @@
 # User guide
 
-The interface is Hungarian by default; change it under Settings → General.
+The interface is in English or Hungarian and follows the language of your system. To choose one yourself, use Settings → General → **Interface language**. The language of titles is a separate setting below it; a new installation starts with the language of the system there too.
 
 ## Rename
 1. **Load** files or a folder, or drop them on the window.

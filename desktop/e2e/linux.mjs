@@ -31,6 +31,7 @@ const env = {
   MEDIABOT_DATA: path.join(dir, "data"),
   MEDIABOT_TMDB_URL: `${m.url}/3`,
   MEDIABOT_TVDB_URL: `${m.url}/tvdb`,
+  MEDIABOT_LOCALE: "hu-HU",
   MEDIABOT_TMDBKEY: "test-key",
   MEDIABOT_TVDBKEY: "tvdb-key",
 };

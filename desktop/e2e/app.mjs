@@ -28,6 +28,7 @@ export async function launch(exe, data, env) {
     env: { ...process.env, ...(data && { MEDIABOT_DATA: data }), ...env },
     stdio: ["pipe", "ignore", "pipe"],
   });
+  const cancel = env.MEDIABOT_LOCALE?.startsWith("hu") ? "Mégse" : "Cancel";
   let errors = "";
   child.stderr.on("data", (d) => (errors += d));
   child.stdin.on("error", () => {});
@@ -152,7 +153,7 @@ export async function launch(exe, data, env) {
     drop: async (paths) => void child.stdin.write(paths.join("\t") + "\n"),
     see: (s, ms) => until(async () => (await text()).includes(s), `text "${s}"`, ms),
     idle: async (ms = 30000) => {
-      const busy = () => get("Mégse", { where: "status" });
+      const busy = () => get(cancel, { where: "status" });
       await until(async () => !(await busy()) && (await sleep(150), !(await busy())), "idle", ms);
     },
     shot: async (file) => {

@@ -2,6 +2,13 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com). Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+### Added
+- The interface follows the language of the system. Settings → General offers System language, English and Hungarian.
+### Changed
+- A new installation starts with titles, subtitles and presets in the language of the system. Existing settings stay as they are, so anyone who already uses MediaBot keeps the current language until they choose another.
+- "1 file" instead of "1 files" in English. A missing or locked file is explained in the language of the program when checking checksums.
+
 ## [2.0.0]
 ### Changed
 - A new native window replaces the web view. MediaBot uses far less memory and no longer needs WebView2. Settings, history and keys of version 1 are kept.

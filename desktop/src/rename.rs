@@ -776,9 +776,14 @@ impl Win {
             s.set_df_kind(kind);
             self.show_saved();
             s.set_df_text(text.into());
-            let ex = EXAMPLES[kind as usize].iter();
+            let ex = self.examples(kind as usize).into_iter();
             s.set_df_examples(pairs(ex.map(|f| (f.to_string(), self.render_format(f).unwrap_or_default())).collect()));
         }
+    }
+    /// The one with a Hungarian folder name is for Hungarian users only.
+    fn examples(&self, kind: usize) -> Vec<&'static str> {
+        let hu = self.hungarian();
+        EXAMPLES[kind].iter().copied().filter(|f| hu || f.is_ascii()).collect()
     }
     /// Positions in the settings of the saved formats of the kind being edited.
     fn saved_formats(&self) -> Vec<(usize, NameFormat)> {
@@ -1258,7 +1263,7 @@ impl Win {
             }
             "f-example" => {
                 let k = self.ren.borrow().fmt.kind as usize;
-                self.set_format(EXAMPLES[k][arg as usize].into(), true)
+                self.set_format(self.examples(k)[arg as usize].into(), true)
             }
             "f-save" => self.save_format(),
             "f-delete" => self.delete_format(),

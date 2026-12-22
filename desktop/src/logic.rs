@@ -59,6 +59,7 @@ pub struct NameFormat {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
+    /// "en", "hu", or "system"
     pub ui: String,
     pub meta_lang: String,
     pub movie_format: String,
@@ -78,28 +79,38 @@ pub struct Settings {
 }
 impl Default for Settings {
     fn default() -> Self {
+        Settings::new("en-US")
+    }
+}
+impl Settings {
+    /// What a new installation starts with on a system in this language, for example "hu-HU" or "en-GB".
+    pub fn new(locale: &str) -> Self {
+        let hu = is_hungarian(locale);
+        let own = |en: &'static str, hungarian: &'static str| if hu { hungarian } else { en };
+        let two = |l: &str| l.split(['-', '_']).next().unwrap_or("").to_lowercase();
+        let meta = LANGS.iter().find(|l| two(l.0) == two(locale)).map_or("en-US", |l| l.0);
         let p = |name: &str, mode: &str, format: &str, action| Preset {
             name: name.into(),
             mode: mode.into(),
             format: format.into(),
             action,
             dest: String::new(),
-            lang: "hu-HU".into(),
+            lang: meta.into(),
             source: None,
         };
         let f = |name: &str, kind, format: &str| NameFormat { name: name.into(), kind, format: format.into() };
         const TITLE: &str = "{n.ascii().colon(' ').space('.')}";
         const DETAILS: &str = "<.{audio}><.{vf}><.{source}><.{ac}.{channels}><.{vc}><-{group}>";
         Settings {
-            ui: "hu".into(),
-            meta_lang: "hu-HU".into(),
+            ui: "system".into(),
+            meta_lang: meta.into(),
             movie_format: "{n} ({y})/{n} ({y})".into(),
             tv_format: "{n}/Season {s.pad(2)}/{n} - {s00e00}< - {t}>".into(),
             action: Action::Rename,
             movie_dest: String::new(),
             tv_dest: String::new(),
             recursive: true,
-            sub_langs: vec!["hu".into(), "en".into()],
+            sub_langs: if hu { vec!["hu".into(), "en".into()] } else { vec!["en".into()] },
             sub_utf8: true,
             ffprobe_path: String::new(),
             remember: true,
@@ -110,21 +121,35 @@ impl Default for Settings {
                 f("Release", Kind::Episode, &format!("{TITLE}.{{s00e00}}{DETAILS}")),
             ],
             presets: vec![
-                p("Plex – filmek", "movie", "Movies/{n} ({y}) {{tmdb-{tmdbid}}}/{n} ({y})", Action::Move),
                 p(
-                    "Plex – sorozatok",
+                    own("Plex – movies", "Plex – filmek"),
+                    "movie",
+                    "Movies/{n} ({y}) {{tmdb-{tmdbid}}}/{n} ({y})",
+                    Action::Move,
+                ),
+                p(
+                    own("Plex – series", "Plex – sorozatok"),
                     "episode",
                     "TV Shows/{n} ({y})/Season {s.pad(2)}/{n} - {s00e00}< - {t}>",
                     Action::Move,
                 ),
-                p("Pontozott, ékezet nélkül", "auto", "{n.ascii().space('.')}<.{s00e00}>.{y}", Action::Rename),
+                p(
+                    own("Dots, no accents", "Pontozott, ékezet nélkül"),
+                    "auto",
+                    "{n.ascii().space('.')}<.{s00e00}>.{y}",
+                    Action::Rename,
+                ),
             ],
         }
     }
 }
+pub const UI_LANGS: [&str; 3] = ["system", "en", "hu"];
+pub fn is_hungarian(locale: &str) -> bool {
+    locale.split(['-', '_']).next().is_some_and(|l| l.eq_ignore_ascii_case("hu"))
+}
 /// Stored values over the defaults, one by one: a damaged value does not lose the others.
-pub fn load_settings(json: Option<&str>) -> Settings {
-    let mut all = serde_json::to_value(Settings::default()).unwrap();
+pub fn load_settings(json: Option<&str>, locale: &str) -> Settings {
+    let mut all = serde_json::to_value(Settings::new(locale)).unwrap();
     if let Some(serde_json::Value::Object(stored)) = json.and_then(|j| serde_json::from_str(j).ok()) {
         for (k, v) in stored {
             if all.get(&k).is_none() {
@@ -368,6 +393,32 @@ impl Texts {
         self.0.contains_key(key)
     }
 }
+/// The system words its errors in its own language; the usual ones have a text in the language of the program.
+pub fn read_error(e: &str) -> Option<&'static str> {
+    match e.rsplit_once("(os error ")?.1.split(')').next()? {
+        "2" | "3" => Some("r_missingSource"),
+        "5" | "13" | "32" => Some("r_unreadableSource"),
+        _ => None,
+    }
+}
+/// "1 file" instead of "1 files" in English texts.
+pub fn singular(text: &str, vars: &[(&str, String)]) -> String {
+    let mut t = text.to_string();
+    for (k, _) in vars.iter().filter(|v| v.1 == "1") {
+        for (many, one) in [
+            ("files", "file"),
+            ("operations", "operation"),
+            ("downloads", "download"),
+            ("entries", "entry"),
+            ("videos", "video"),
+            ("groups", "group"),
+            ("errors", "error"),
+        ] {
+            t = t.replace(&format!("{{{k}}} {many}"), &format!("{{{k}}} {one}"));
+        }
+    }
+    t
+}
 /// Fills `{name}` places in one pass, so a value containing braces is never expanded again.
 pub fn fill(text: &str, vars: &[(&str, String)]) -> String {
     let (mut out, mut rest) = (String::new(), text);
@@ -433,11 +484,11 @@ mod tests {
     #[test]
     fn saved_formats() {
         use mediabot_core::template;
-        let s = Settings::default();
+        let s = Settings::new("hu-HU");
         assert!(s.formats.iter().all(|f| template::compile(&f.format).is_ok() && uses_probe(&f.format)));
         // settings of version 1 know neither formats nor services
         let old = r#"{"presets":[{"name":"a","mode":"auto","format":"{n}","action":"copy","dest":"","lang":"en-US"}]}"#;
-        let l = load_settings(Some(old));
+        let l = load_settings(Some(old), "en-US");
         assert_eq!((l.presets.len(), l.presets[0].source, l.formats.len()), (1, None, 2));
         let f = file("D:/Dűne.Második.rész.2024.1080p.WEB-DL.x264-GRP.mkv");
         let name = template::compile(&s.formats[0].format).unwrap().render(&template::vars(&f, None, None, 1)).unwrap();
@@ -469,12 +520,42 @@ mod tests {
     }
     #[test]
     fn settings_survive_damage() {
-        let d = Settings::default();
+        let d = Settings::new("hu-HU");
+        let load_settings = |j| load_settings(j, "hu-HU");
         assert_eq!(load_settings(None), d);
         assert_eq!(load_settings(Some("{broken")), d);
         let s = load_settings(Some(r#"{"ui":"en","recursive":"yes","action":"burn","movieFormat":"{n}","old":1}"#));
         assert_eq!((s.ui.as_str(), s.recursive, s.action, s.movie_format.as_str()), ("en", true, d.action, "{n}"));
         assert_eq!(load_settings(Some(&serde_json::to_string(&s).unwrap())), s);
+    }
+    #[test]
+    fn a_new_installation_follows_the_system() {
+        let of = |l: &str| {
+            let s = Settings::new(l);
+            assert_eq!((s.ui.as_str(), &s.presets[0].lang), ("system", &s.meta_lang));
+            (s.meta_lang, s.sub_langs.concat(), s.presets[0].name.clone())
+        };
+        let v = |a: &str, b: &str, c: &str| (a.to_string(), b.to_string(), c.to_string());
+        assert_eq!(of("hu"), v("hu-HU", "huen", "Plex – filmek"));
+        assert_eq!(of("en-GB"), v("en-US", "en", "Plex – movies"));
+        assert_eq!(of("de-AT"), v("de-DE", "en", "Plex – movies"));
+        assert_eq!(of("C"), of("en-US"));
+        assert!(is_hungarian("hu-HU") && is_hungarian("HU_hu") && !is_hungarian("hur") && !is_hungarian(""));
+        // whoever already uses a language keeps it
+        assert_eq!(load_settings(Some(r#"{"ui":"hu"}"#), "en-US").ui, "hu");
+    }
+    #[test]
+    fn system_errors_are_translated() {
+        assert_eq!(read_error("A rendszer nem találja a megadott fájlt. (os error 2)"), Some("r_missingSource"));
+        assert_eq!(read_error("Permission denied (os error 13)"), Some("r_unreadableSource"));
+        assert_eq!((read_error("disk full (os error 112)"), read_error("bad line")), (None, None));
+    }
+    #[test]
+    fn one_file_is_not_files() {
+        let one = [("n", "1".to_string())];
+        assert_eq!(fill(&singular("Undone: {n} files", &one), &one), "Undone: 1 file");
+        let many = [("n", "11".to_string())];
+        assert_eq!(fill(&singular("{n} files", &many), &many), "11 files");
     }
     #[test]
     fn typed_input() {

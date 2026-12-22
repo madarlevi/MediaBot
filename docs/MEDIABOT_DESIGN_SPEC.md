@@ -21,7 +21,7 @@ Font: Segoe UI (the system font on Linux) 13 px, title 22 px light, formats in C
 ## Components
 | Component | Behaviour | Screenshot |
 |---|---|---|
-| Rename | mirrored lists, checkbox, confidence, status icon, reason text | `rename-empty.png`, `rename-matched.png`, `rename-english.png` |
+| Rename | mirrored lists, checkbox, confidence, status icon, reason text | `rename-empty.png`, `rename-matched.png`, `rename-hungarian.png`, `small-window.png` |
 | Popup menu | headings and links, arrow keys, Esc | `load-menu.png`, `presets-menu.png` |
 | Match dialog | service, movie or series, own title, ID or link; candidates with year, original title, country | `disambiguation.png`, `match-tvdb.png`, `not-found-id.png` |
 | Preset editor | list, name, format, mode, action, language, destination | `preset-editor.png` |

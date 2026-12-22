@@ -28,7 +28,7 @@ chrono = "0.4"
 [target."cfg(windows)".dependencies]
 keyring = { version = "3", features = ["windows-native"] }
 arboard = { version = "3", default-features = false }
-windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Foundation", "Win32_Security", "Win32_UI_HiDpi", "Win32_Graphics_Gdi"] }
+windows-sys = { version = "0.101", features = ["Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Foundation", "Win32_Security", "Win32_UI_HiDpi", "Win32_Graphics_Gdi"] }
 
 [target."cfg(not(windows))".dependencies]
 # the D-Bus library is built in, so packages need nothing extra

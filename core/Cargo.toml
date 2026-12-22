@@ -27,7 +27,7 @@ crc32fast = "1"
 unicode-normalization = "0.1"
 
 [target."cfg(windows)".dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem", "Win32_Foundation"] }
+windows-sys = { version = "0.101", features = ["Win32_Storage_FileSystem", "Win32_Foundation"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"

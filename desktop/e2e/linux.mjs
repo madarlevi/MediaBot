@@ -57,8 +57,8 @@ try {
   await until(() => asked("/search/movie"), "own title is searched");
   await sleep(700);
   shot("title");
-  x("key", "Return");
-  await sleep(1500);
+  x("key", "Return"); // the title was searched already, so this takes the result
+  await sleep(1000);
   shot("matched");
   click(...RENAME);
   await sleep(1000);

@@ -28,6 +28,8 @@ pub struct Matching {
     sel: usize,
     remember: bool,
     searched: bool,
+    /// The title or ID that the list answers.
+    asked: String,
     busy: bool,
     seq: u64,
 }
@@ -42,6 +44,7 @@ impl Default for Matching {
             sel: 0,
             remember: true,
             searched: false,
+            asked: String::new(),
             busy: false,
             seq: 0,
         }
@@ -577,8 +580,9 @@ impl Win {
         {
             let mut st = self.ren.borrow_mut();
             let (seq, remember) = (st.mat.seq + 1, self.settings().remember);
-            let searched = !search;
-            st.mat = Matching { manual, files, source, kind, list, sel: 0, remember, searched, busy: false, seq };
+            let (searched, asked) = (!search, s.get_dm_q().into());
+            st.mat =
+                Matching { manual, files, source, kind, list, sel: 0, remember, searched, asked, busy: false, seq };
         }
         self.show_match();
         self.open(""); // a new question starts with a fresh dialog
@@ -619,6 +623,7 @@ impl Win {
             let mut st = self.ren.borrow_mut();
             st.mat.seq += 1;
             st.mat.busy = true;
+            st.mat.asked = q.clone();
             (st.mat.seq, st.mat.kind, st.mat.source)
         };
         self.show_match();
@@ -648,6 +653,18 @@ impl Win {
             }
             me.show_match();
         })
+    }
+    /// Enter in a search field: the first time it searches, then it takes the selected result.
+    fn enter_match(self: &Rc<Self>, by_id: bool) {
+        let q = if by_id { self.s().get_dm_id() } else { self.s().get_dm_q() };
+        let known = {
+            let m = &self.ren.borrow().mat;
+            (!m.busy && !m.list.is_empty() && m.asked == q.as_str()).then_some(m.sel)
+        };
+        match known {
+            Some(i) => self.pick_match(i),
+            None => self.search_match(by_id),
+        }
     }
     fn pick_match(self: &Rc<Self>, i: usize) {
         if !self.episodes_ok() {
@@ -1213,8 +1230,8 @@ impl Win {
                 }
             }
             "d-search" => self.search_match(!self.s().get_dm_id().trim().is_empty()),
-            "d-search-title" => self.search_match(false),
-            "d-search-id" => self.search_match(true),
+            "d-search-title" => self.enter_match(false),
+            "d-search-id" => self.enter_match(true),
             "d-remember" => {
                 self.ren.borrow_mut().mat.remember ^= true;
                 self.show_match()

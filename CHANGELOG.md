@@ -2,12 +2,13 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com). Versions follow [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [2.1.0]
 ### Added
 - The interface follows the language of the system. Settings → General offers System language, English and Hungarian.
 ### Changed
 - A new installation starts with titles, subtitles and presets in the language of the system. Existing settings stay as they are, so anyone who already uses MediaBot keeps the current language until they choose another.
 - "1 file" instead of "1 files" in English. A missing or locked file is explained in the language of the program when checking checksums.
+- Linux: a newer library opens the file dialog of the desktop. The packages now also ask for libdbus.
 
 ## [2.0.0]
 ### Changed

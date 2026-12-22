@@ -1,6 +1,6 @@
 [package]
 name = "mediabot-desktop"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
 rust-version = "1.94"
 license = "GPL-3.0-or-later"
@@ -21,7 +21,7 @@ tokio = { version = "1", features = ["sync", "rt-multi-thread", "macros"] }
 tokio-util = "0.7"
 futures = "0.3"
 trash = "5"
-rfd = "0.15"
+rfd = "0.18"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 chrono = "0.4"
 sys-locale = "0.3"

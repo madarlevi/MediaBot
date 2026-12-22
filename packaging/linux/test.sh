@@ -17,6 +17,8 @@ case "$ID" in
     quiet dnf install -y --setopt=install_weak_deps=False xorg-x11-server-Xvfb xdotool ImageMagick dejavu-sans-fonts "$dist"/*.rpm
     remove="dnf remove -y mediabot" ;;
   opensuse*)
+    # its mirrors are sometimes out of reach for a moment
+    for i in 1 2 3; do zypper --non-interactive --gpg-auto-import-keys refresh >/dev/null 2>&1 && break; sleep 15; done
     quiet zypper --non-interactive --no-gpg-checks install --no-recommends --allow-unsigned-rpm xorg-x11-server-Xvfb xdotool ImageMagick dejavu-fonts "$dist"/*.rpm
     remove="zypper --non-interactive remove mediabot" ;;
   arch)
@@ -27,6 +29,8 @@ case "$ID" in
 esac
 # only the libraries the package asked for may be needed
 if ldd /usr/bin/mediabot | grep "not found"; then exit 1; fi
+# the file dialog loads this one at run time, so ldd does not list it
+compgen -G "/usr/lib*/libdbus-1.so.3" || compgen -G "/usr/lib/*/libdbus-1.so.3" || { echo "no libdbus"; exit 1; }
 bash packaging/linux/smoke.sh /usr/bin/mediabot "$shots/$ID.png"
 if [ "$ID" = ubuntu ]; then
   # the two that need no installation, on the same system

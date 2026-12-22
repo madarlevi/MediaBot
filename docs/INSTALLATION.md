@@ -25,7 +25,7 @@ Uninstall from Windows Settings → Apps. Settings and history stay in `%APPDATA
 | Arch | `sudo pacman -U mediabot-*.pkg.tar.zst` |
 | Any, without installing | `chmod +x MediaBot-*.AppImage`, then start it; or unpack the `.tar.gz` and start `mediabot` |
 
-Works on X11 and Wayland. Settings and history are in `~/.local/share/mediabot`. Storing keys needs a running keyring (GNOME Keyring or KWallet), and the file dialogs need `xdg-desktop-portal`; common desktops have both.
+Works on X11 and Wayland. Settings and history are in `~/.local/share/mediabot`. Storing keys needs a running keyring (GNOME Keyring or KWallet), and the file dialogs need `xdg-desktop-portal` and libdbus; common desktops have all of them. The packages ask for libdbus themselves, the AppImage and the tar.gz cannot.
 
 ## Build from source
 Needs Rust and a C compiler (Windows: the Visual Studio C++ build tools).

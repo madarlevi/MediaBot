@@ -33,10 +33,11 @@ Free and open source, for Windows.
 ## Install
 1. Download from the [latest release](https://github.com/madarlevi/MediaBot/releases/latest):
    - **`MediaBot-Setup.exe`**: normal installation, no administrator rights needed
-   - **`MediaBot-Portable.zip`**: no installation; unpack and start `mediabot.exe`
    - `MediaBot-Setup.msi`: for all users, needs administrator rights
 2. The files are not code-signed, so Windows may warn about an unknown publisher. You can [verify the download](SECURITY.md#checking-a-download).
 3. Start MediaBot and press **Set up keys**.
+
+A portable version is in preparation and not available for download yet.
 
 | Key | Needed for | Cost |
 |---|---|---|

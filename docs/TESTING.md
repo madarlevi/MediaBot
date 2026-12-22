@@ -12,12 +12,12 @@ All tests use synthetic files and temporary folders. Never point them at a real 
 | Recycle Bin | `node desktop/e2e/run.mjs <exe> trash` | undo of a copy; leaves one 4-byte file in the bin |
 | Installed copy | `node desktop/e2e/installed.mjs <exe>` | normal mode, native dialog, Credential Manager, live TMDB rejection; refuses to run if user data or a stored key exists |
 
-End-to-end scenarios (`rename`, `tools`, `scale`) run side by side and can be named individually. A failure saves `testdata/e2e/fail-<scenario>.png`. Test windows give the keyboard back to the program you are working in. FFmpeg and Python must be on `PATH`. The network test uses `\\localhost\C$` and says SKIPPED when it is unavailable.
+End-to-end scenarios (`rename` and `tools` in Hungarian, `english` and `scale` in English) run side by side and can be named individually. A failure saves `testdata/e2e/fail-<scenario>.png`. Test windows give the keyboard back to the program you are working in. FFmpeg and Python must be on `PATH`. The network test uses `\\localhost\C$` and says SKIPPED when it is unavailable.
 
 The `Packages` workflow builds every download, installs it on its own system and starts it.
 
-## Results for 2.0.0, 2026-12-22, Windows 11 Pro 26200
-- End to end 41/41; window logic 10/10; core tests pass on Windows and Linux
+## Results for 2.0.0 and the changes after it, 2026-12-22, Windows 11 Pro 26200
+- End to end 53/53; window logic 13/13; core tests pass on Windows and Linux
 - EXE installer: installed over 1.0.0, then uninstalled; settings are kept
 - deb, rpm, Arch package, AppImage and tar.gz: started in containers with Ubuntu 22.04, Debian 13, Fedora 45, openSUSE Tumbleweed and Arch
 - Linux keyring: a key was stored in GNOME Keyring and not in the database

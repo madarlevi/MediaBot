@@ -64,7 +64,7 @@ export function start(port = 0) {
         title: hu ? m[1] : (m[5] ?? m[2]),
         original_title: m[2],
         release_date: `${m[3]}-05-01`,
-        overview: `Tesztleírás: ${m[1]}.`,
+        overview: hu ? `Tesztleírás: ${m[1]}.` : `Test description: ${m[5] ?? m[2]}.`,
         poster_path: null,
         vote_count: 5000,
       });
@@ -73,7 +73,7 @@ export function start(port = 0) {
         name: hu ? t[1] : t[2],
         original_name: t[2],
         first_air_date: `${t[3]}-01-20`,
-        overview: `Tesztleírás: ${t[1]}.`,
+        overview: hu ? `Tesztleírás: ${t[1]}.` : `Test description: ${t[2]}.`,
         poster_path: null,
         vote_count: 5000,
         origin_country: [t[4]],
@@ -98,7 +98,7 @@ export function start(port = 0) {
               imdb_id: "tt0000001",
               runtime: 120,
               vote_average: 8.1,
-              genres: [{ name: "Dráma" }],
+              genres: [{ name: hu ? "Dráma" : "Drama" }],
               credits: { crew: [{ job: "Director", name: x[4] }] },
               release_dates: { results: [] },
             })

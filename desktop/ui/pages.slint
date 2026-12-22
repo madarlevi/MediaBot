@@ -324,7 +324,7 @@ export component SettingsPage inherits VerticalLayout {
                     spacing: 12px;
                     if S.set-tab == 0: VerticalLayout {
                         spacing: 12px;
-                        Labeled { text: T.t("uiLanguage"); Select { label: T.t("uiLanguage"); name: "ui"; stretch: true; options: ["Magyar", "English"]; index: S.set-ui; } }
+                        Labeled { text: T.t("uiLanguage"); Select { label: T.t("uiLanguage"); name: "ui"; stretch: true; options: [T.t("systemLanguage"), "English", "Magyar"]; index: S.set-ui; } }
                         Labeled { text: T.t("metaLanguage"); Select { label: T.t("metaLanguage"); name: "meta"; stretch: true; options: S.langs; index: S.set-meta; } }
                         HorizontalLayout {
                             spacing: 12px;

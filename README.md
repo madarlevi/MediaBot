@@ -16,16 +16,16 @@ Free and open source, for Windows and Linux. A small native program, not a web p
 
 ![Files on the left, recognised names on the right](docs/screenshots/mediabot/rename-matched.png)
 
-`Inception.2010.1080p.BluRay.x264-GRP.mkv` → `Eredet (2010).mkv`
+`Inception.2010.1080p.BluRay.x264-GRP.mkv` → `Inception (2010).mkv`, or `Eredet (2010).mkv` with Hungarian titles
 
 ## Features
-- **Matching** through TMDB or TheTVDB, with titles in Hungarian, English and other languages. It shows how sure it is and asks when several titles fit.
+- **Matching** through TMDB or TheTVDB, with titles in English, Hungarian and other languages. It shows how sure it is and asks when several titles fit.
 - **Nothing found?** Hold Shift while pressing Match to type the title yourself, or paste a TMDB, TheTVDB or IMDb ID or link. Films and series have separate modes.
 - **Rename, move, copy or hardlink** into movie, show and season folders, with your own [name formats](docs/USER_GUIDE.md#formats). Save as many formats as you like, for example one for your own releases.
 - **Careful with your files:** every change is previewed and confirmed, nothing is ever overwritten, and any operation can be undone, even after a crash.
-- **Subtitles** in Hungarian and English from OpenSubtitles.com, matched to your exact file where possible.
+- **Subtitles** in English and Hungarian from OpenSubtitles.com, matched to your exact file where possible.
 - **Tools:** episode lists, SFV/MD5/SHA checksums, duplicate finder, media information, list generator.
-- Handles 10,000 files at once. Interface in Hungarian and English.
+- Handles 10,000 files at once. Interface in English and Hungarian; it follows the language of your system, and you can change it in the settings.
 
 | Unsure? It asks | Name formats with live preview |
 |---|---|
@@ -71,7 +71,9 @@ cargo run -p mediabot-desktop
 [Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## Magyarul
-A MediaBot felismeri a filmjeidet és sorozataidat, magyar címmel átnevezi és mappákba rendezi őket, és feliratot keres hozzájuk. Minden változtatást előre megmutat, soha nem ír felül fájlt, és minden művelet visszavonható. Telepítés után a **Kulcsok megadása** gombbal add meg az ingyenes TMDB-kulcsodat (vagy a TheTVDB-kulcsodat). Ha nem talál valamit, nyomd meg a Párosítást Shifttel, és írd be a címet vagy az azonosítót. A saját fájlnévformátumaidat névvel elmentheted. Windowson és Linuxon is fut. Hibát magyarul is [bejelenthetsz](https://github.com/madarlevi/MediaBot/issues/new/choose).
+A MediaBot felismeri a filmjeidet és sorozataidat, magyar címmel átnevezi és mappákba rendezi őket, és feliratot keres hozzájuk. Minden változtatást előre megmutat, soha nem ír felül fájlt, és minden művelet visszavonható. Telepítés után a **Kulcsok megadása** gombbal add meg az ingyenes TMDB-kulcsodat (vagy a TheTVDB-kulcsodat). Ha nem talál valamit, nyomd meg a Párosítást Shifttel, és írd be a címet vagy az azonosítót. A saját fájlnévformátumaidat névvel elmentheted. A felület magyar rendszeren magyarul indul, a nyelvet a Beállítások → Általános lapon válthatod. Windowson és Linuxon is fut. Hibát magyarul is [bejelenthetsz](https://github.com/madarlevi/MediaBot/issues/new/choose).
+
+![A MediaBot magyarul](docs/screenshots/mediabot/rename-hungarian.png)
 
 ## License and credits
 [GPL-3.0-or-later](LICENSE) © 2026 Levente Madár

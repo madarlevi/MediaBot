@@ -1,4 +1,5 @@
 //! Settings page.
+use crate::logic::UI_LANGS;
 use crate::{
     back,
     commands::{self, R},
@@ -26,7 +27,7 @@ impl Win {
         let (s, x) = (self.s(), self.settings());
         s.set_actions(strings(ACTIONS.map(|a| self.t(action_key(a)))));
         s.set_action_name(self.t(action_key(x.action)).into());
-        s.set_set_ui((x.ui == "en") as i32);
+        s.set_set_ui(UI_LANGS.iter().position(|l| *l == x.ui).unwrap_or(0) as i32);
         s.set_set_meta(lang_index(&x.meta_lang));
         s.set_set_movie_source(source_index(x.movie_source));
         s.set_set_tv_source(source_index(x.tv_source));

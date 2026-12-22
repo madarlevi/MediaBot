@@ -102,6 +102,7 @@ pub struct Win {
     pub ctx: Ctx,
     pub rt: tokio::runtime::Handle,
     texts: Texts,
+    system_hungarian: bool,
     pub sh: RefCell<Shell>,
     pub ren: RefCell<crate::rename::State>,
     pub tools: RefCell<crate::tools::State>,
@@ -176,12 +177,14 @@ impl Win {
             media: Lazy::new(t::media_row),
             list: Lazy::new(|w, i| ListRow { text: (&w.tools.borrow().list[i]).into(), ..Default::default() }),
         };
-        let settings = load_settings(commands::settings_get(&ctx.app).ok().flatten().as_deref());
+        let locale = crate::shell::locale();
+        let settings = load_settings(commands::settings_get(&ctx.app).ok().flatten().as_deref(), &locale);
         let me = Rc::new(Win {
             w,
             ctx,
             rt,
             texts: Texts::load(),
+            system_hungarian: is_hungarian(&locale),
             sh: RefCell::new(Shell { settings, ..Default::default() }),
             ren: Default::default(),
             tools: Default::default(),
@@ -285,13 +288,23 @@ impl Win {
 
     // ---- texts and settings
     pub fn hungarian(&self) -> bool {
-        self.sh.borrow().settings.ui != "en"
+        match self.sh.borrow().settings.ui.as_str() {
+            "hu" => true,
+            "en" => false,
+            _ => self.system_hungarian,
+        }
     }
     pub fn t(&self, key: &str) -> String {
         self.texts.get(key, self.hungarian()).into()
     }
     pub fn tf(&self, key: &str, vars: &[(&str, String)]) -> String {
-        fill(self.texts.get(key, self.hungarian()), vars)
+        let hu = self.hungarian();
+        let text = self.texts.get(key, hu);
+        if hu {
+            fill(text, vars)
+        } else {
+            fill(&singular(text, vars), vars)
+        }
     }
     pub fn has_text(&self, key: &str) -> bool {
         self.texts.has(key)
@@ -760,7 +773,7 @@ impl Win {
     fn pick(self: &Rc<Self>, name: &str, i: i32) {
         let lang = LANGS.get(i as usize).map_or("en-US", |l| l.0).to_string();
         match name {
-            "ui" => self.update(|s| s.ui = if i == 1 { "en" } else { "hu" }.into()),
+            "ui" => self.update(|s| s.ui = UI_LANGS[i as usize].into()),
             "meta" => self.update(|s| s.meta_lang = lang),
             "action" => self.update(|s| s.action = ACTIONS[i as usize]),
             "movie-source" => self.update(|s| s.movie_source = SOURCES[i as usize]),

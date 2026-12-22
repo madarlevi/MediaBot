@@ -151,7 +151,7 @@ pub fn sum_row(w: &Rc<Win>, i: usize) -> ListRow {
     let r = &st.sums[i];
     let wrong = r.hash.as_ref().zip(r.expected.as_ref()).is_some_and(|(h, e)| !h.eq_ignore_ascii_case(e));
     let bad = match (&r.error, &r.expected) {
-        (Some(e), _) => e.clone(),
+        (Some(e), _) => read_error(e).map_or_else(|| e.clone(), |k| w.t(k)),
         (_, Some(e)) if wrong => format!("≠ {e}"),
         _ => String::new(),
     };
@@ -227,7 +227,7 @@ impl Win {
     pub fn show_tools(self: &Rc<Self>) {
         let s = self.s();
         if s.get_lst_format().is_empty() {
-            s.set_lst_format("Lista - {i.pad(2)}".into());
+            s.set_lst_format(format!("{} - {{i.pad(2)}}", self.t("list")).into());
             s.set_lst_from("1".into());
             s.set_lst_to("24".into());
             self.render_list();

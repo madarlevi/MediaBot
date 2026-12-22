@@ -33,7 +33,7 @@
 | Duplicates, media information | Verified | |
 | First-run key prompt, key removal, About page | Verified | |
 | Settings, connection tests, Credential Manager | Verified | live TMDB: rejection of an invalid key only |
-| Linux keyring | Implemented | not tried with a real keyring |
+| Linux keyring | Verified | GNOME Keyring; KWallet untested |
 | Hungarian and English interface | Verified | |
 | EXE installer: install, reinstall, start, uninstall | Verified | not code-signed |
 | Portable version | Verified | |

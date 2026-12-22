@@ -136,6 +136,19 @@ export async function launch(exe, data, env) {
         await send("hold", 16, 0);
       }
     },
+    /** Turn the wheel, then wait until the page stands still. */
+    scroll: async (x, y, by) => {
+      const where = async () => JSON.stringify((await tree()).map((e) => e.y));
+      const from = await where();
+      await send("wheel", x, y, by);
+      let last = from;
+      await until(async () => {
+        const now = await where(),
+          still = now === last && now !== from;
+        last = now;
+        return still;
+      }, "scrolled");
+    },
     drop: async (paths) => void child.stdin.write(paths.join("\t") + "\n"),
     see: (s, ms) => until(async () => (await text()).includes(s), `text "${s}"`, ms),
     idle: async (ms = 30000) => {

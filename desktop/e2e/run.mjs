@@ -523,10 +523,10 @@ const tools = () =>
       await a.click("Mentés és teszt", { nth: 1 });
       await until(async () => (await a.text()).split("A kapcsolat működik").length > 2, "both services work");
       await a.shot(`${shots}/settings-providers.png`);
-      await a.send("wheel", 580, 500, -1200);
+      await a.scroll(580, 500, -1200);
       await a.click("Mentés és teszt", { nth: 2 });
       await a.see("ma még 20 letöltés");
-      await a.send("wheel", 580, 500, 1200);
+      await a.scroll(580, 500, 1200);
       await a.fill("TMDB API-kulcs", "bad-key");
       await a.click("Mentés és teszt");
       await a.see("elutasította a kulcsot");

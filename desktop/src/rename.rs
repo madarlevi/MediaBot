@@ -186,8 +186,10 @@ pub fn right_row(w: &Rc<Win>, i: usize) -> ListRow {
         _ => "".into(),
     };
     if let Some(p) = p {
-        o.tip = p.target.as_deref().unwrap_or_default().into();
-        o.warning = p.reason.as_deref().map(|r| w.reason(r)).unwrap_or_default().into();
+        let why = p.reason.as_deref().map(|r| w.reason(r)).unwrap_or_default();
+        let target = p.target.as_deref().unwrap_or_default();
+        o.tip = if why.is_empty() { target.into() } else { format!("{why} — {target}").into() };
+        o.warning = why.into();
     }
     // an unchecked file is dimmed on both sides
     o.badge_off = !r.checked;

@@ -71,6 +71,8 @@ public static class Uia {
             e.Cached.HasKeyboardFocus ? "true" : "false", o.X, o.Y, r.IsEmpty ? 0 : (int)r.Width, r.IsEmpty ? 0 : (int)r.Height);
         foreach (AutomationElement c in e.CachedChildren) Walk(c, id, b);
     }
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr w);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool on);
     [DllImport("user32.dll")] static extern bool GetKeyboardState(byte[] k);
     [DllImport("user32.dll")] static extern bool SetKeyboardState(byte[] k);
@@ -122,6 +124,9 @@ public static class Uia {
             }
             case "set": ((ValuePattern)last[int.Parse(a[1])].GetCurrentPattern(ValuePattern.Pattern)).SetValue(a.Length > 2 ? a[2] : ""); return "true";
             case "invoke": ((InvokePattern)last[int.Parse(a[1])].GetCurrentPattern(InvokePattern.Pattern)).Invoke(); return "true";
+            case "size":  // logical pixels, title bar included
+                SetWindowPos(win, IntPtr.Zero, 0, 0, (int)(int.Parse(a[1]) * GetDpiForWindow(win) / 96), (int)(int.Parse(a[2]) * GetDpiForWindow(win) / 96), 0x16);
+                return "true";
             case "gap": { var g = Interlocked.Exchange(ref gap, 0); return g.ToString(); }
             case "close": PostMessage(win, 0x10, IntPtr.Zero, IntPtr.Zero); return "true";
             case "shot": {

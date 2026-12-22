@@ -602,7 +602,8 @@ export component List inherits Rectangle {
                                 min-width: 0;
                             }
                             if r.after != "": Txt { text: r.after; color: r.sel ? white : r.after-dim ? C.dim : C.ink; horizontal-stretch: 1; min-width: 0; }
-                            if r.warning != "": Txt { text: " — " + r.warning; color: C.warn; horizontal-stretch: 1; min-width: 0; }
+                            // in a narrow window the name is cut short before the reason disappears
+                            if r.warning != "": Txt { text: " — " + r.warning; color: C.warn; horizontal-stretch: 1; min-width: min(self.preferred-width, root.width * 40%); }
                             if r.note != "": Txt { text: r.note; color: r.sel ? white : C.dim; font-italic: true; horizontal-stretch: 1; min-width: 0; }
                         }
                         if r.sub != "" || r.mark != "": HorizontalLayout {

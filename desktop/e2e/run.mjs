@@ -598,6 +598,14 @@ const scale = () =>
       await a.see("Több fájl kapná ugyanezt a nevet", 30000);
       await a.shot(`${shots}/scale-10000.png`);
     });
+    await c.step("the reason stays readable in the smallest window", async (a) => {
+      const reason = async () => (await a.tree()).find((e) => e.name.includes("Több fájl kapná"));
+      const before = (await a.list("Új nevek")).w;
+      await a.send("size", 976, 640);
+      await until(async () => (await a.list("Új nevek")).w < before || before < 400, "smaller");
+      assert.ok((await reason())?.w >= 100, `reason is ${(await reason())?.w} pixels wide`);
+      await a.shot("testdata/shots/small-window.png");
+    });
     await c.step("unique names, rename 10,000, cancel midway, report is exact, undo", async (a) => {
       await a.click("Formátum szerkesztése");
       await a.click("Sorozatepizód");

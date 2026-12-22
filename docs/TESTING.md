@@ -17,7 +17,7 @@ End-to-end scenarios (`rename`, `tools`, `scale`) run side by side and can be na
 The `Packages` workflow builds every download, installs it on its own system and starts it.
 
 ## Results for 2.0.0, 2026-12-22, Windows 11 Pro 26200
-- End to end 40/40; window logic 10/10; core tests pass on Windows and Linux
+- End to end 41/41; window logic 10/10; core tests pass on Windows and Linux
 - EXE installer: installed over 1.0.0, then uninstalled; settings are kept
 - deb, rpm, Arch package, AppImage and tar.gz: started in containers with Ubuntu 22.04, Debian 13, Fedora 45, openSUSE Tumbleweed and Arch
 - Linux keyring: a key was stored in GNOME Keyring and not in the database

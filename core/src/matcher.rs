@@ -1,9 +1,10 @@
-//! Turns parsed file names into confirmed TMDB entries.
+//! Turns parsed file names into confirmed entries of TMDB or TheTVDB.
 use crate::{
     db::Db,
     model::*,
+    provider::Provider,
     text::{normalize, similarity},
-    tmdb::{Show, Tmdb},
+    tmdb::Show,
     CancellationToken, Error, Result,
 };
 use futures::{stream, StreamExt};
@@ -20,7 +21,7 @@ pub enum Mode {
     Episode,
 }
 
-fn kind_of(f: &MediaFile, mode: Mode) -> Kind {
+pub fn kind_of(f: &MediaFile, mode: Mode) -> Kind {
     match mode {
         Mode::Auto => f.parsed.kind,
         Mode::Movie => Kind::Movie,
@@ -68,7 +69,7 @@ pub fn decide(c: &[Candidate]) -> Option<&Candidate> {
     }
 }
 
-pub async fn find_candidates(t: &Tmdb, kind: Kind, p: &Parsed, lang: &str) -> Result<Vec<Candidate>> {
+pub async fn find_candidates(t: &Provider, kind: Kind, p: &Parsed, lang: &str) -> Result<Vec<Candidate>> {
     let mut all: Vec<Candidate> = vec![];
     let mut langs = vec![lang.to_string()];
     for l in ["en-US", "hu-HU"] {
@@ -94,7 +95,7 @@ pub async fn find_candidates(t: &Tmdb, kind: Kind, p: &Parsed, lang: &str) -> Re
         for c in all.iter_mut() {
             c.score = score(p, c)
         }
-        // stable sort: equal scores stay in TMDB's relevance order unless votes say otherwise
+        // stable sort: equal scores stay in the service's relevance order unless votes say otherwise
         all.sort_by(|a, b| b.score.total_cmp(&a.score).then(b.votes.cmp(&a.votes)));
         if decide(&all).is_some() {
             break;
@@ -109,15 +110,15 @@ struct ShowData {
     seasons: HashMap<u32, Vec<EpisodeInfo>>,
 }
 impl ShowData {
-    async fn load(&mut self, t: &Tmdb, n: u32, lang: &str) -> Result<&[EpisodeInfo]> {
+    async fn load(&mut self, t: &Provider, n: u32, lang: &str) -> Result<&[EpisodeInfo]> {
         if !self.seasons.contains_key(&n) {
             let known = self.show.seasons.iter().any(|s| s.0 == n);
-            let e = if known { t.season(self.show.info.tmdb_id, n, lang).await? } else { vec![] };
+            let e = if known { t.season(self.show.info.id, n, lang).await? } else { vec![] };
             self.seasons.insert(n, e);
         }
         Ok(&self.seasons[&n])
     }
-    async fn episodes(&mut self, t: &Tmdb, p: &Parsed, lang: &str) -> Result<Option<Vec<EpisodeInfo>>> {
+    async fn episodes(&mut self, t: &Provider, p: &Parsed, lang: &str) -> Result<Option<Vec<EpisodeInfo>>> {
         if let Some(d) = &p.airdate {
             let n =
                 self.show.seasons.iter().filter(|s| s.0 > 0 && s.1.as_ref().is_some_and(|a| a <= d)).map(|s| s.0).max();
@@ -164,9 +165,9 @@ impl ShowData {
     }
 }
 
-/// Apply one TMDB entry to a group of files.
+/// Apply one entry to a group of files.
 pub async fn resolve(
-    t: &Tmdb,
+    t: &Provider,
     kind: Kind,
     id: u64,
     files: &[&MediaFile],
@@ -210,7 +211,22 @@ pub async fn resolve(
     Ok(out)
 }
 
-async fn match_group(t: &Tmdb, db: &Db, kind: Kind, files: &[&MediaFile], lang: &str) -> Result<Vec<MatchResult>> {
+/// Which service to ask, and how to reach it.
+pub struct Services<'a> {
+    pub movie: Source,
+    pub tv: Source,
+    /// The service was chosen for this run, so answers remembered from another one do not count.
+    pub strict: bool,
+    pub get: &'a (dyn Fn(Source) -> Result<Provider> + Sync),
+}
+
+async fn match_group(
+    by: &Services<'_>,
+    db: &Db,
+    kind: Kind,
+    files: &[&MediaFile],
+    lang: &str,
+) -> Result<Vec<MatchResult>> {
     let p = &files[0].parsed;
     if p.title.is_empty() {
         return Ok(files
@@ -218,9 +234,15 @@ async fn match_group(t: &Tmdb, db: &Db, kind: Kind, files: &[&MediaFile], lang: 
             .map(|f| MatchResult::NotFound { path: f.path.clone(), query: f.stem.clone() })
             .collect());
     }
-    if let Some(id) = db.confirmed(&confirm_key(kind, p))? {
-        return resolve(t, kind, id, files, lang, 1.0, true).await;
+    let source = if kind == Kind::Movie { by.movie } else { by.tv };
+    if let Some((s, id)) = db.confirmed(&confirm_key(kind, p))?.filter(|c| !by.strict || c.0 == source) {
+        match (by.get)(s) {
+            Ok(t) => return resolve(&t, kind, id, files, lang, 1.0, true).await,
+            Err(Error::NotConfigured(_)) => {} // its key was removed since
+            Err(e) => return Err(e),
+        }
     }
+    let t = &(by.get)(source)?;
     let c = find_candidates(t, kind, p, lang).await?;
     if c.is_empty() {
         return Ok(files
@@ -240,7 +262,7 @@ async fn match_group(t: &Tmdb, db: &Db, kind: Kind, files: &[&MediaFile], lang: 
 
 /// Match everything. Files that share a title are looked up once. Results keep the input order.
 pub async fn match_files(
-    t: &Tmdb,
+    by: &Services<'_>,
     db: &Db,
     files: &[MediaFile],
     mode: Mode,
@@ -257,7 +279,7 @@ pub async fn match_files(
     let jobs = groups.into_iter().map(|((k, _), idx)| async move {
         let kind = if k.0 { Kind::Episode } else { Kind::Movie };
         let fs: Vec<&MediaFile> = idx.iter().map(|i| &files[*i]).collect();
-        let r = match_group(t, db, kind, &fs, lang).await;
+        let r = match_group(by, db, kind, &fs, lang).await;
         (idx, r)
     });
     let mut s = stream::iter(jobs).buffer_unordered(6);
@@ -291,6 +313,7 @@ mod tests {
     use super::*;
     fn cand(id: u64, n: &str, o: &str, y: Option<u16>, votes: u64) -> Candidate {
         Candidate {
+            source: Source::Tmdb,
             id,
             kind: Kind::Movie,
             name: n.into(),

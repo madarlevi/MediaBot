@@ -1,0 +1,453 @@
+import { ScrollView } from "std-widgets.slint";
+import { Ico } from "icons.slint";
+import { C, T, Bus, Txt, Hint, Caption, Btn, BigBtn, CloseX, Tab, Pane, Bar, List, Table, Field, Select, Check, Pill, Labeled, Pair } from "widgets.slint";
+import { S } from "state.slint";
+
+component PairTable inherits VerticalLayout {
+    in property <[Pair]> rows;
+    alignment: start;
+    for p[i] in root.rows: Rectangle {
+        height: 23px;
+        background: mod(i, 2) == 1 ? #ffffff06 : transparent;
+        HorizontalLayout {
+            padding-left: 8px;
+            spacing: 8px;
+            Txt { text: p.a; width: 176px; }
+            Txt { text: p.b; horizontal-stretch: 1; min-width: 0; }
+        }
+    }
+}
+component Inspector inherits Rectangle {
+    height: 238px;
+    VerticalLayout {
+        HorizontalLayout {
+            Tab { text: T.t("matchObject"); on: S.insp-tab == 0; clicked => { Bus.act("insp-tab", 0); } }
+            Tab { text: T.t("metadata"); on: S.insp-tab == 1; clicked => { Bus.act("insp-tab", 1); } }
+            Tab { text: T.t("media"); on: S.insp-tab == 2; clicked => { Bus.act("insp-tab", 2); } }
+            Rectangle { horizontal-stretch: 1; }
+            CloseX { width: 28px; clicked => { Bus.act("inspect", 0); } }
+        }
+        Rectangle {
+            border-width: 1px;
+            border-color: C.line;
+            vertical-stretch: 1;
+            // 0: nothing selected, 1: no match, 2: content
+            if S.insp-state == 0 || (S.insp-state == 1 && S.insp-tab == 1): Hint {
+                x: 12px; y: 12px;
+                text: S.insp-state == 0 ? T.t("noSelection") : T.t("notFound");
+            }
+            if S.insp-state > 0 && S.insp-tab == 0: VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                alignment: start;
+                Labeled { text: T.t("mediaFile") + ":"; Field { label: T.t("mediaFile"); text: S.insp-file; read-only: true; clear: true; } }
+                Labeled { text: T.t("matchObject") + ":"; Field { label: T.t("matchObject"); text: S.insp-match; read-only: true; clear: true; } }
+                Labeled { text: T.t("targetPath") + ":"; Field { label: T.t("targetPath"); text: S.insp-target; read-only: true; clear: true; } }
+            }
+            if S.insp-state == 2 && S.insp-tab == 1: ScrollView {
+                x: 1px; y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        alignment: start;
+                        Rectangle { width: 124px; height: 186px; background: C.deep; Image { width: 100%; height: 100%; source: S.insp-poster; image-fit: cover; } }
+                    }
+                    VerticalLayout {
+                        alignment: start;
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        Txt { text: S.insp-match; font-size: 15px; font-weight: 600; min-width: 0; }
+                        Text { text: S.insp-text; color: C.ink; wrap: word-wrap; font-size: 13px; }
+                        PairTable { rows: S.insp-pairs; }
+                    }
+                }
+            }
+            if S.insp-state > 0 && S.insp-tab == 2: VerticalLayout {
+                padding: 12px;
+                alignment: start;
+                if S.insp-error != "": Text { text: S.insp-error; color: C.bad; wrap: word-wrap; }
+                if S.insp-error == "": PairTable { rows: S.insp-media; }
+            }
+        }
+    }
+}
+export component RenamePage inherits VerticalLayout {
+    in-out property <length> scroll;
+    spacing: 12px;
+    if S.setup: Rectangle {
+        height: 43px;
+        background: C.deep;
+        border-width: 1px;
+        border-color: #f0b42980;
+        HorizontalLayout {
+            padding: 7px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 8px;
+            VerticalLayout { alignment: center; Ico { n: "warn"; s: 20px; } }
+            Caption { text: T.t("setupTitle"); font-weight: 700; }
+            Txt { text: T.t("setupText"); horizontal-stretch: 1; min-width: 0; }
+            Btn { icon: "settings"; primary: true; text: T.t("setupButton"); act: "settings-tab"; arg: 2; }
+        }
+    }
+    if S.insp: Inspector { }
+    HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: 16px;
+        Pane {
+            width: (root.width - 116px) / 2;
+            legend: T.t("originalFiles");
+            extra: S.ren-count;
+            List {
+                name: "left"; label: T.t("originalFiles"); rows: S.ren-left; dark: false; empty: T.t("dropHint");
+                scroll <=> root.scroll; reveal: S.ren-reveal;
+            }
+            Bar {
+                Btn { icon: "remove"; title: T.t("remove"); enabled: S.ren-sel; act: "remove"; }
+                Btn { icon: "folder"; text: T.t("load"); enabled: !S.busy; act: "load-menu"; }
+                Btn { icon: "clear"; title: T.t("clear"); enabled: S.ren-any && !S.busy; act: "ren-clear"; }
+                Rectangle { width: 8px; }
+                Btn { icon: "history"; title: T.t("history"); act: "history"; }
+                Btn { icon: "preset"; title: T.t("presets"); act: "preset-menu"; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 40px;
+            horizontal-stretch: 0;
+            BigBtn { icon: "match"; text: T.t("match"); title: T.t("matchTip"); enabled: S.ren-any && !S.busy; act: "match"; }
+            BigBtn { icon: "go"; text: S.action-name; enabled: S.ren-can-go && !S.busy; act: "exec"; }
+        }
+        Pane {
+            width: (root.width - 116px) / 2;
+            legend: T.t("newNames");
+            extra: S.ren-matched;
+            List {
+                name: "right"; label: T.t("newNames"); rows: S.ren-right; dark: false; empty: T.t("matchHint");
+                scroll <=> root.scroll;
+            }
+            Bar {
+                Btn { icon: "find"; title: T.t("editMatch"); enabled: S.ren-sel && !S.busy; act: "manual"; }
+                Btn { icon: "info"; title: T.t("inspect"); act: "inspect"; }
+                Btn { icon: "fetch"; text: root.width < 880px ? "" : T.t("fetchData"); title: T.t("fetchData"); enabled: S.ren-any && !S.busy; act: "fetch-menu"; }
+                Btn { icon: "edit"; title: T.t("editFormat"); act: "format"; }
+                Btn { icon: "tools"; text: S.action-name; title: T.t("action"); act: "action-menu"; }
+            }
+        }
+    }
+}
+export component EpisodesPage inherits VerticalLayout {
+    spacing: 12px;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 12px;
+        Field { width: 288px; label: T.t("searchShow"); placeholder: T.t("searchShow"); text <=> S.ep-q; enter: "ep-find"; }
+        Select { label: T.t("service"); name: "ep-source"; options: S.sources; index: S.ep-source; }
+        Select { label: T.t("season"); name: "ep-season"; options: S.ep-seasons; index: S.ep-season; }
+        Select { label: T.t("language"); name: "ep-lang"; options: S.langs; index: S.ep-lang; }
+        Btn { icon: "find"; text: T.t("find"); enabled: !S.busy; act: "ep-find"; }
+    }
+    Pane {
+        legend: T.t("results");
+        vertical-stretch: 1;
+        VerticalLayout {
+            vertical-stretch: 1;
+            if S.ep-tabs.length > 0: HorizontalLayout {
+                alignment: start;
+                for t[i] in S.ep-tabs: Tab {
+                    text: t;
+                    on: i == S.ep-tab;
+                    closable: true;
+                    clicked => { Bus.act("ep-tab", i); }
+                    closed => { Bus.act("ep-close", i); }
+                }
+            }
+            List { name: "ep"; label: T.t("episodes"); rows: S.ep-rows; dark: false; empty: T.t("searchShow"); vertical-stretch: 1; }
+        }
+        Bar {
+            Btn { icon: "copy"; text: T.t("copy"); enabled: S.ep-rows.length > 0; act: "ep-copy"; }
+            Btn { icon: "save"; text: T.t("saveAs"); enabled: S.ep-rows.length > 0; act: "ep-save"; }
+        }
+    }
+}
+export component SubtitlesPage inherits VerticalLayout {
+    spacing: 12px;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 12px;
+        Field { width: 288px; label: T.t("searchFree"); placeholder: T.t("searchFree"); text <=> S.sub-q; enter: "sub-free"; }
+        Select { label: T.t("language"); name: "sub-lang"; options: S.sub-langs; index: S.sub-lang; }
+        Btn { icon: "find"; text: T.t("find"); enabled: !S.busy; act: "sub-free"; }
+    }
+    HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: 16px;
+        Pane {
+            legend: T.t("videos");
+            width: (root.width - 16px) * 38%;
+            List { name: "video"; label: T.t("videos"); rows: S.sub-videos; dark: false; empty: T.t("dropHint"); }
+            VerticalLayout {
+                vertical-stretch: 0;
+                spacing: 8px;
+                Bar {
+                    Btn { icon: "folder"; text: T.t("load"); enabled: !S.busy; act: "load-menu"; }
+                    Btn { icon: "clear"; title: T.t("clear"); enabled: S.sub-videos.length > 0; act: "sub-clear"; }
+                    Btn { icon: "find"; text: T.t("findFor"); enabled: S.sub-sel && !S.busy; act: "sub-find"; }
+                }
+                Bar { Btn { icon: "fetch"; text: T.t("bestForAll"); enabled: S.sub-videos.length > 0 && !S.busy; act: "sub-batch"; } }
+            }
+        }
+        Pane {
+            legend: T.t("results");
+            extra: S.sub-target;
+            width: (root.width - 16px) * 62%;
+            List { name: "sub"; label: T.t("results"); rows: S.sub-results; row-height: 42px; empty: S.sub-empty; }
+            Bar { Btn { icon: "fetch"; text: T.t("download"); enabled: S.sub-can-load && !S.busy; act: "sub-download"; } }
+        }
+    }
+}
+export component ChecksumsPage inherits Pane {
+    legend: T.t("checksums");
+    List { name: "sum"; label: T.t("checksums"); rows: S.sum-rows; empty: T.t("dropHint"); }
+    Bar {
+        Btn { icon: "folder"; text: T.t("load"); enabled: !S.busy; act: "load-menu"; }
+        Btn { icon: "checksums"; text: T.t("verify"); enabled: !S.busy; act: "sum-verify"; }
+        Btn { icon: "save"; text: T.t("saveAs"); enabled: S.sum-can-save; act: "sum-save"; }
+        Btn { icon: "clear"; text: T.t("clear"); enabled: S.sum-rows.length > 0; act: "sum-clear"; }
+        Rectangle { width: 16px; }
+        for a[i] in ["SFV", "MD5", "SHA1", "SHA256"]: VerticalLayout {
+            alignment: center;
+            Pill { text: a; on: S.sum-algo == i; enabled: !S.busy; act: "sum-algo"; arg: i; }
+        }
+    }
+}
+export component FilterPage inherits HorizontalLayout {
+    spacing: 16px;
+    Pane {
+        legend: T.t("originalFiles");
+        extra: S.fil-count;
+        width: (root.width - 16px) * 34%;
+        List { name: "fil"; label: T.t("originalFiles"); rows: S.fil-rows; dark: false; empty: T.t("dropHint"); }
+        Bar {
+            Btn { icon: "folder"; text: T.t("load"); enabled: !S.busy; act: "load-menu"; }
+            Btn { icon: "clear"; text: T.t("clear"); enabled: S.fil-count > 0; act: "fil-clear"; }
+        }
+    }
+    VerticalLayout {
+        width: (root.width - 16px) * 66%;
+        HorizontalLayout {
+            alignment: start;
+            Tab { text: T.t("types"); on: S.fil-tab == 0; clicked => { Bus.act("fil-tab", 0); } }
+            Tab { text: T.t("duplicates"); on: S.fil-tab == 1; clicked => { Bus.act("fil-tab", 1); } }
+            Tab { text: T.t("mediaInfo"); on: S.fil-tab == 2; clicked => { Bus.act("fil-tab", 2); } }
+        }
+        if S.fil-tab == 0: List { name: "group"; label: T.t("types"); rows: S.fil-groups; }
+        if S.fil-tab == 1: VerticalLayout {
+            spacing: 8px;
+            List { name: "dupe"; label: T.t("duplicates"); rows: S.fil-dupes; empty: S.fil-note; }
+            Bar {
+                Btn { icon: "find"; text: T.t("findDupes"); enabled: S.fil-count > 1 && !S.busy; act: "fil-find"; }
+                if S.fil-summary != "": Caption { text: S.fil-summary; color: C.dim; }
+            }
+        }
+        if S.fil-tab == 2: VerticalLayout {
+            spacing: 8px;
+            Table { name: "media"; label: T.t("mediaInfo"); header: true; cols: S.fil-cols; rows: S.fil-media; }
+            Bar { Btn { icon: "info"; text: T.t("readInfo"); enabled: S.fil-media.length > 0 && !S.busy; act: "fil-read"; } }
+        }
+    }
+}
+export component ListPage inherits VerticalLayout {
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 12px;
+        Field { label: T.t("format"); mono: true; text <=> S.lst-format; name: "lst"; }
+        Caption { text: T.t("from"); }
+        Field { label: T.t("from"); width: 80px; text <=> S.lst-from; name: "lst"; }
+        Caption { text: T.t("to"); }
+        Field { label: T.t("to"); width: 80px; text <=> S.lst-to; name: "lst"; }
+    }
+    if S.lst-err != "": Text { text: S.lst-err; color: C.bad; }
+    Pane {
+        legend: T.t("sequence");
+        vertical-stretch: 1;
+        List { name: "seq"; label: T.t("sequence"); rows: S.lst-rows; dark: false; }
+        Bar {
+            Btn { icon: "copy"; text: T.t("copy"); enabled: S.lst-rows.length > 0; act: "lst-copy"; }
+            Btn { icon: "save"; text: T.t("saveAs"); enabled: S.lst-rows.length > 0; act: "lst-save"; }
+        }
+    }
+}
+component Secret inherits Labeled {
+    in property <bool> has;
+    in property <bool> plain;
+    in-out property <string> value;
+    hint: has ? T.t("stored") : T.t("notSet");
+    Field { label: root.text; password: !root.plain; text <=> root.value; placeholder: root.has ? "••••••••" : ""; }
+}
+component Message inherits Text {
+    in property <bool> ok;
+    color: ok ? C.good : C.bad;
+    wrap: word-wrap;
+    vertical-alignment: center;
+    horizontal-stretch: 1;
+    // the height of wrapped text is reserved for the smallest width
+    min-width: 200px;
+    preferred-width: 200px;
+}
+export component SettingsPage inherits VerticalLayout {
+    HorizontalLayout {
+        alignment: start;
+        for n[i] in ["general", "naming", "providers", "subtitles", "advanced", "about"]: Tab {
+            text: T.t(n);
+            on: S.set-tab == i;
+            clicked => { Bus.act("settings-tab", i); }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        border-width: 1px;
+        border-color: C.line;
+        ScrollView {
+            x: 1px; y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            HorizontalLayout {
+                alignment: start;
+                padding: 24px;
+                VerticalLayout {
+                    width: 640px;
+                    alignment: start;
+                    spacing: 12px;
+                    if S.set-tab == 0: VerticalLayout {
+                        spacing: 12px;
+                        Labeled { text: T.t("uiLanguage"); Select { label: T.t("uiLanguage"); name: "ui"; stretch: true; options: ["Magyar", "English"]; index: S.set-ui; } }
+                        Labeled { text: T.t("metaLanguage"); Select { label: T.t("metaLanguage"); name: "meta"; stretch: true; options: S.langs; index: S.set-meta; } }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Labeled { text: T.t("movieSource"); Select { label: T.t("movieSource"); name: "movie-source"; stretch: true; options: S.sources; index: S.set-movie-source; } }
+                            Labeled { text: T.t("tvSource"); Select { label: T.t("tvSource"); name: "tv-source"; stretch: true; options: S.sources; index: S.set-tv-source; } }
+                        }
+                        VerticalLayout {
+                            HorizontalLayout { alignment: start; Check { text: T.t("recursive"); on: S.set-recursive; act: "set-recursive"; } }
+                            HorizontalLayout { alignment: start; Check { text: T.t("rememberMatches"); on: S.set-remember; act: "set-remember"; } }
+                        }
+                    }
+                    if S.set-tab == 1: VerticalLayout {
+                        spacing: 12px;
+                        Labeled { text: T.t("defaultAction"); Select { label: T.t("defaultAction"); name: "action"; stretch: true; options: S.actions; index: S.set-action; } }
+                        Labeled {
+                            text: T.t("movieFormat");
+                            HorizontalLayout { spacing: 8px; Field { label: T.t("movieFormat"); mono: true; read-only: true; text: S.set-movie; } Btn { icon: "edit"; text: T.t("editFormat"); act: "set-format"; arg: 0; } }
+                        }
+                        Labeled {
+                            text: T.t("tvFormat");
+                            HorizontalLayout { spacing: 8px; Field { label: T.t("tvFormat"); mono: true; read-only: true; text: S.set-tv; } Btn { icon: "edit"; text: T.t("editFormat"); act: "set-format"; arg: 1; } }
+                        }
+                        Labeled {
+                            text: T.t("movieDest");
+                            HorizontalLayout { spacing: 8px; Field { label: T.t("movieDest"); text <=> S.set-movie-dest; name: "movie-dest"; } Btn { icon: "folder"; text: T.t("browse"); act: "browse"; arg: 0; } }
+                        }
+                        Labeled {
+                            text: T.t("tvDest");
+                            HorizontalLayout { spacing: 8px; Field { label: T.t("tvDest"); text <=> S.set-tv-dest; name: "tv-dest"; } Btn { icon: "folder"; text: T.t("browse"); act: "browse"; arg: 1; } }
+                        }
+                        Hint { text: T.t("destHint"); }
+                    }
+                    if S.set-tab == 2: VerticalLayout {
+                        spacing: 20px;
+                        Pane {
+                            legend: "TMDB";
+                            Secret { text: T.t("tmdbKey"); has: S.has-tmdb; value <=> S.k-tmdb; }
+                            Hint { text: T.t("keyHelpTmdb"); }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                Btn { icon: "ok"; text: T.t("saveTest"); enabled: !S.testing; act: "test-tmdb"; }
+                                Btn { icon: "link"; text: T.t("getKey"); act: "link"; arg: 0; }
+                                Btn { icon: "remove"; text: T.t("removeKey"); enabled: !S.testing && S.has-tmdb; act: "forget"; arg: 0; }
+                                Message { text: S.msg-tmdb; ok: S.ok-tmdb; }
+                            }
+                        }
+                        Pane {
+                            legend: "TheTVDB";
+                            Secret { text: T.t("tvdbKey"); has: S.has-tvdb; value <=> S.k-tvdb; }
+                            Secret { text: T.t("tvdbPin"); has: S.has-pin; value <=> S.k-pin; }
+                            Hint { text: T.t("keyHelpTvdb"); }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                Btn { icon: "ok"; text: T.t("saveTest"); enabled: !S.testing; act: "test-tvdb"; }
+                                Btn { icon: "link"; text: T.t("getKey"); act: "link"; arg: 4; }
+                                Btn { icon: "remove"; text: T.t("removeKey"); enabled: !S.testing && (S.has-tvdb || S.has-pin); act: "forget"; arg: 2; }
+                                Message { text: S.msg-tvdb; ok: S.ok-tvdb; }
+                            }
+                        }
+                        Pane {
+                            legend: "OpenSubtitles.com";
+                            Secret { text: T.t("osKey"); has: S.has-os; value <=> S.k-os; }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                Secret { text: T.t("osUser"); has: S.has-user; plain: true; value <=> S.k-user; }
+                                Secret { text: T.t("osPass"); has: S.has-pass; value <=> S.k-pass; }
+                            }
+                            Hint { text: T.t("keyHelpOs"); }
+                            HorizontalLayout {
+                                spacing: 12px;
+                                Btn { icon: "ok"; text: T.t("saveTest"); enabled: !S.testing; act: "test-os"; }
+                                Btn { icon: "link"; text: T.t("getKey"); act: "link"; arg: 1; }
+                                Btn { icon: "remove"; text: T.t("removeKey"); enabled: !S.testing && (S.has-os || S.has-user || S.has-pass); act: "forget"; arg: 1; }
+                                Message { text: S.msg-os; ok: S.ok-os; }
+                            }
+                        }
+                    }
+                    if S.set-tab == 3: VerticalLayout {
+                        Caption { text: T.t("subLanguages"); }
+                        HorizontalLayout { alignment: start; Check { text: T.t("hu"); on: S.sub-hu; act: "sub-hu"; } }
+                        HorizontalLayout { alignment: start; Check { text: T.t("en"); on: S.sub-en; act: "sub-en"; } }
+                        Rectangle { height: 12px; }
+                        HorizontalLayout { alignment: start; Check { text: T.t("subUtf8"); on: S.sub-utf8; act: "sub-utf8"; } }
+                    }
+                    if S.set-tab == 4: VerticalLayout {
+                        spacing: 12px;
+                        Labeled { text: T.t("ffprobePath"); Field { label: T.t("ffprobePath"); text <=> S.ffprobe; name: "ffprobe"; } }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Btn { icon: "ok"; text: T.t("test"); enabled: !S.testing; act: "test-ff"; }
+                            Message { text: S.msg-ff; ok: S.ok-ff; }
+                        }
+                        Rectangle { height: 8px; }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 12px;
+                            Btn { icon: "clear"; text: T.t("clearCache"); act: "cache-clear"; }
+                            Btn { icon: "clear"; text: T.t("clearConfirmed"); act: "confirmed-clear"; }
+                        }
+                    }
+                    if S.set-tab == 5: VerticalLayout {
+                        spacing: 14px;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Caption { text: "MediaBot"; font-size: 20px; }
+                            Caption { text: T.t("version") + " " + S.version; font-size: 20px; color: C.dim; }
+                        }
+                        Text { text: T.t("aboutText"); color: C.ink; wrap: word-wrap; }
+                        Text { text: "© 2026 Levente Madár. " + T.t("licenseText"); color: C.ink; wrap: word-wrap; }
+                        Text { text: T.t("tmdbNotice"); color: C.ink; wrap: word-wrap; }
+                        Text { text: T.t("tvdbNotice"); color: C.ink; wrap: word-wrap; }
+                        Text { text: T.t("osNotice"); color: C.ink; wrap: word-wrap; }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 12px;
+                            Btn { icon: "link"; text: T.t("sourceCode"); act: "link"; arg: 3; }
+                            Btn { icon: "link"; text: "TMDB"; act: "link"; arg: 2; }
+                            Btn { icon: "link"; text: "TheTVDB"; act: "link"; arg: 5; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

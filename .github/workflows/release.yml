@@ -1,5 +1,5 @@
 name: Release
-# Push a tag such as v1.2.0. The result is a draft that a maintainer checks and publishes.
+# Push a tag such as v2.1.0. The result is a draft that a maintainer checks and publishes.
 on:
   push:
     tags: ["v*"]
@@ -9,40 +9,38 @@ defaults:
   run:
     shell: bash
 jobs:
-  build:
-    name: Build installers
-    runs-on: windows-latest
-    timeout-minutes: 45
+  version:
+    name: Tag matches the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          for f in core/Cargo.toml desktop/Cargo.toml; do grep -q "^version = \"${TAG#v}\"" "$f" || { echo "::error::$f is not ${TAG#v}"; exit 1; }; done
+          grep -qF "## [${TAG#v}]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no entry"; exit 1; }
+  packages:
+    name: Packages
+    needs: version
+    uses: ./.github/workflows/package.yml
+  release:
+    name: Draft release
+    needs: packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - name: Tag must match the version in every manifest
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          v="${TAG#v}"
-          for f in package.json src-tauri/tauri.conf.json; do grep -q "\"version\": \"$v\"" "$f" || { echo "::error::$f is not $v"; exit 1; }; done
-          for f in core/Cargo.toml src-tauri/Cargo.toml; do grep -q "^version = \"$v\"" "$f" || { echo "::error::$f is not $v"; exit 1; }; done
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24 }
-      - run: rustup toolchain install --no-self-update # version from rust-toolchain.toml
-      - run: npm ci
-      - run: npm test
-      - run: npx tauri build
-      - name: Collect installers
-        run: |
-          mkdir release
-          cp target/release/bundle/nsis/*-setup.exe release/MediaBot-Setup.exe
-          cp target/release/bundle/msi/*.msi release/MediaBot-Setup.msi
-          python tools/make-portable.py release/MediaBot-Portable.zip
-          cd release && sha256sum MediaBot-* > SHA256SUMS.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: packages-*, merge-multiple: true, path: release }
+      - run: cd release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: release/MediaBot-*
+          subject-path: release/*
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}

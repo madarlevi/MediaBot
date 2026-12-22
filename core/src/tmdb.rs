@@ -48,6 +48,15 @@ impl Tmdb {
             db,
         })
     }
+    /// JPEG bytes of a poster; `path` is the value TMDB returned. Nothing is fetched in test mode.
+    pub async fn poster(&self, path: &str) -> Result<Vec<u8>> {
+        let ok = path.starts_with('/') && path[1..].chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
+        if !ok || self.base != BASE {
+            return Err(Error::Other("no poster".into()));
+        }
+        let url = format!("https://image.tmdb.org/t/p/w154{path}");
+        self.http.send(true, |c| c.get(&url)).await
+    }
     async fn get(&self, path: &str, params: &[(&str, String)], ttl: i64) -> Result<Value> {
         let ck = format!("tmdb{path}?{}", params.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&"));
         if ttl > 0 {
@@ -83,31 +92,36 @@ impl Tmdb {
             p.push((if kind == Kind::Movie { "year" } else { "first_air_date_year" }, y.to_string()))
         }
         let v = self.get(if kind == Kind::Movie { "/search/movie" } else { "/search/tv" }, &p, DAY).await?;
-        Ok(v["results"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|r| {
-                let (n, o, d) = if kind == Kind::Movie {
-                    ("title", "original_title", "release_date")
-                } else {
-                    ("name", "original_name", "first_air_date")
-                };
-                Some(Candidate {
-                    id: r["id"].as_u64()?,
-                    kind,
-                    name: s(&r[n]),
-                    original_name: s(&r[o]),
-                    year: year(&r[d]),
-                    overview: s(&r["overview"]),
-                    poster: opt(&r["poster_path"]),
-                    country: r["origin_country"].as_array().into_iter().flatten().map(s).collect(),
-                    votes: r["vote_count"].as_u64().unwrap_or(0),
-                    score: 0.0,
-                    aliases: vec![],
-                })
-            })
-            .collect())
+        Ok(v["results"].as_array().into_iter().flatten().filter_map(|r| Self::candidate(r, kind)).collect())
+    }
+    fn candidate(r: &Value, kind: Kind) -> Option<Candidate> {
+        let (n, o, d) = if kind == Kind::Movie {
+            ("title", "original_title", "release_date")
+        } else {
+            ("name", "original_name", "first_air_date")
+        };
+        Some(Candidate {
+            source: Source::Tmdb,
+            id: r["id"].as_u64()?,
+            kind,
+            name: s(&r[n]),
+            original_name: s(&r[o]),
+            year: year(&r[d]),
+            overview: s(&r["overview"]),
+            poster: opt(&r["poster_path"]),
+            country: r["origin_country"].as_array().into_iter().flatten().map(s).collect(),
+            votes: r["vote_count"].as_u64().unwrap_or(0),
+            score: 0.0,
+            aliases: vec![],
+        })
+    }
+    pub async fn by_imdb(&self, id: &str, lang: &str) -> Result<Vec<Candidate>> {
+        let p = [("external_source", "imdb_id".to_string()), ("language", lang.to_string())];
+        let v = self.get(&format!("/find/{id}"), &p, DAY).await?;
+        let of = |list: &str, kind| {
+            v[list].as_array().into_iter().flatten().filter_map(|r| Self::candidate(r, kind)).collect::<Vec<_>>()
+        };
+        Ok([of("movie_results", Kind::Movie), of("tv_results", Kind::Episode)].concat())
     }
     fn base_info(v: &Value, kind: Kind) -> MatchInfo {
         let (n, o, d) = if kind == Kind::Movie {
@@ -117,7 +131,10 @@ impl Tmdb {
         };
         MatchInfo {
             kind,
-            tmdb_id: v["id"].as_u64().unwrap_or(0),
+            source: Source::Tmdb,
+            id: v["id"].as_u64().unwrap_or(0),
+            tmdb_id: v["id"].as_u64(),
+            tvdb_id: v["external_ids"]["tvdb_id"].as_u64(),
             imdb_id: opt(&v["imdb_id"]).or_else(|| opt(&v["external_ids"]["imdb_id"])),
             name: s(&v[n]),
             original_name: s(&v[o]),

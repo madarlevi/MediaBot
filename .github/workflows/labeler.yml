@@ -1,10 +1,12 @@
 name: Label pull requests
-on: pull_request_target # needed to label PRs from forks; the PR's code is never checked out here
+on: pull_request
 permissions:
   contents: read
   pull-requests: write
 jobs:
   label:
+    # pull requests from forks and Dependabot get a read-only token; GitHub blocks pull_request_target by default
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

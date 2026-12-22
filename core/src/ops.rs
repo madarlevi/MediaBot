@@ -59,8 +59,14 @@ pub struct Planned {
     dep: Option<usize>,
 }
 
-fn key(p: &str) -> String {
+/// Two paths with one key are one file. Elsewhere than on Windows, "a" and "A" can be two files.
+#[cfg(windows)]
+pub fn key(p: &str) -> String {
     p.replace('/', "\\").trim_end_matches('\\').to_lowercase()
+}
+#[cfg(not(windows))]
+pub fn key(p: &str) -> String {
+    p.trim_end_matches('/').into()
 }
 /// Errors other than "not found" count as existing: when in doubt, do not write.
 fn occupied(p: &Path) -> bool {
@@ -127,7 +133,8 @@ pub fn plan(action: Action, items: &[Item]) -> Vec<Planned> {
                 set(Status::Invalid, "badTarget");
                 return p;
             }
-            if dst.iter().any(|s| s.to_string_lossy().encode_utf16().count() > 255) {
+            let units = |s: &str| if cfg!(windows) { s.encode_utf16().count() } else { s.len() };
+            if dst.iter().any(|s| units(&s.to_string_lossy()) > 255) {
                 set(Status::Invalid, "nameTooLong");
                 return p;
             }
@@ -227,12 +234,35 @@ fn rename_no_replace(a: &Path, b: &Path) -> io::Result<()> {
         Ok(())
     }
 }
+/// Atomic rename that fails when the target exists. File systems that cannot promise this (NFS, some FUSE mounts)
+/// get an empty file reserved under the new name first, which only ever replaces that reservation.
 #[cfg(not(windows))]
 fn rename_no_replace(a: &Path, b: &Path) -> io::Result<()> {
-    if occupied(b) && key(&a.to_string_lossy()) != key(&b.to_string_lossy()) {
-        return Err(io::ErrorKind::AlreadyExists.into());
+    #[cfg(target_os = "linux")]
+    {
+        use std::{ffi::CString, os::unix::ffi::OsStrExt};
+        let c = |p: &Path| CString::new(p.as_os_str().as_bytes()).map_err(io::Error::from);
+        let (a, b) = (c(a)?, c(b)?);
+        // SAFETY: both strings are NUL-terminated and outlive the call.
+        let r =
+            unsafe { libc::renameat2(libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr(), libc::RENAME_NOREPLACE) };
+        if r == 0 {
+            return Ok(());
+        }
+        let e = io::Error::last_os_error();
+        if !matches!(e.raw_os_error(), Some(libc::EINVAL | libc::ENOSYS | libc::EOPNOTSUPP)) {
+            return Err(e);
+        }
     }
-    fs::rename(a, b)
+    rename_by_reservation(a, b)
+}
+#[cfg(not(windows))]
+fn rename_by_reservation(a: &Path, b: &Path) -> io::Result<()> {
+    fs::symlink_metadata(a)?;
+    fs::OpenOptions::new().write(true).create_new(true).open(b)?;
+    fs::rename(a, b).inspect_err(|_| {
+        let _ = fs::remove_file(b); // still our own empty file
+    })
 }
 fn crc_of(p: &Path, cancel: &CancellationToken) -> Result<u32> {
     let mut f = fs::File::open(p)?;
@@ -499,7 +529,7 @@ pub fn history(db: &Db) -> Result<Vec<BatchRow>> {
 }
 
 /// Undo a batch in reverse order. Files changed since then are left alone and reported.
-/// `recycle` disposes of copies; the application passes the Windows recycle bin.
+/// `recycle` disposes of copies; the application passes the recycle bin.
 pub fn undo(
     db: &Db,
     batch: i64,
@@ -647,6 +677,18 @@ mod tests {
         assert_eq!(t.r("b").as_deref(), Some("B"));
         assert_eq!(fs::read_dir(t.d.path()).unwrap().count(), 2, "temporary file removed");
     }
+    #[cfg(not(windows))]
+    #[test]
+    fn reservation_never_replaces_a_file() {
+        let t = T::new();
+        t.w("a", "A");
+        t.w("b", "B");
+        let go = |a: &str, b: &str| rename_by_reservation(Path::new(&t.p(a)), Path::new(&t.p(b)));
+        assert_eq!(go("a", "b").unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+        assert!(go("missing", "c").is_err() && t.r("c").is_none());
+        go("a", "c").unwrap();
+        assert_eq!((t.r("a"), t.r("b").as_deref(), t.r("c").as_deref()), (None, Some("B"), Some("A")));
+    }
     #[test]
     fn planning() {
         let t = T::new();
@@ -657,6 +699,12 @@ mod tests {
         assert_eq!(t.st(Action::Rename, &[("a", "x")]), [(Conflict, Some("targetExists"))]);
         assert_eq!(t.st(Action::Rename, &[("a", "a")]), [(Unchanged, None)]);
         assert_eq!(t.st(Action::Rename, &[("a", "A")]), [(Ready, None)]);
+        #[cfg(target_os = "linux")]
+        {
+            t.w("X", "another file");
+            assert_eq!(t.st(Action::Rename, &[("x", "X")]), [(Conflict, Some("targetExists"))]);
+            assert_eq!(t.st(Action::Rename, &[("a", "q"), ("b", "Q")]), [(Ready, None); 2]);
+        }
         assert_eq!(t.st(Action::Rename, &[("zz", "q")]), [(Invalid, Some("missingSource"))]);
         assert_eq!(t.st(Action::Rename, &[("a", "b"), ("b", "c"), ("c", "d")]), [(Ready, None); 3]);
         assert_eq!(t.st(Action::Copy, &[("a", "b"), ("b", "q")]), [(Conflict, Some("targetExists")), (Ready, None)]);
@@ -826,7 +874,7 @@ mod tests {
     fn long_paths_and_case_changes() {
         let t = T::new();
         t.w("film.mkv", "1");
-        let deep = format!("{}/{}/Film.mkv", "á".repeat(150), "b".repeat(150));
+        let deep = format!("{}/{}/Film.mkv", "á".repeat(if cfg!(windows) { 150 } else { 120 }), "b".repeat(150));
         let r = t.go(Action::Move, &[("film.mkv", &deep)], false).unwrap();
         assert_eq!((r.done, t.r(&deep).as_deref()), (1, Some("1")), "{:?}", r.ops[0].error);
         t.undo(r.batch_id);

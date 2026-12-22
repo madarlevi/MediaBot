@@ -57,7 +57,7 @@ pub fn scan(
             }
             match e {
                 Ok(e) if e.file_type().is_file() && wanted(e.path()) => {
-                    if seen.insert(e.path().to_string_lossy().to_lowercase()) {
+                    if seen.insert(crate::ops::key(&e.path().to_string_lossy())) {
                         out.files.push(media_file(e.path(), e.metadata().map(|m| m.len()).unwrap_or(0)));
                         if out.files.len() % 100 == 0 {
                             progress(out.files.len())

@@ -7,11 +7,15 @@
 | Loading files, folders, native dialog, recursive scan | Verified | |
 | Drag and drop | Tested | drop event simulated; not dragged from Explorer |
 | Movie and TV recognition, Hungarian titles, multi-episode | Verified | mock TMDB; live service untested |
-| Confidence, manual match, search by ID, manual names | Verified | |
+| Confidence, manual match, manual names | Verified | |
+| Title or ID by hand: Shift + Match, question when nothing is found, IDs and links | Verified | mock services |
+| TheTVDB: movies, series, episode lists, key test | Verified | mock service; live service untested |
+| Movie and series mode per service | Verified | |
 | Remembered matches | Tested | |
 | Metadata cache, rate limiting, retry | Tested | |
 | Posters | Implemented | mock has no images |
 | Naming formats, live preview, presets | Verified | |
+| Saved name formats: save, choose, delete | Verified | |
 | Preset editor | Verified | |
 | Preview, conflict detection, confirmation | Verified | |
 | Rename, copy | Verified | |
@@ -29,10 +33,11 @@
 | Duplicates, media information | Verified | |
 | First-run key prompt, key removal, About page | Verified | |
 | Settings, connection tests, Credential Manager | Verified | live TMDB: rejection of an invalid key only |
+| Linux keyring | Verified | GNOME Keyring; KWallet untested |
 | Hungarian and English interface | Verified | |
 | EXE installer: install, reinstall, start, uninstall | Verified | not code-signed |
 | Portable version | Verified | |
 | MSI installer | Implemented | content extracted and started; not installed |
 
 ## Not started
-Music, AniDB/TheTVDB/TVmaze/OMDb, alternative episode orders, archive extraction, split parts, symlink/keeplink, SHA3, artwork/NFO and other post-processing, scripting and command line, subtitle upload, code signing, MediaInfo (FFprobe is used).
+Music, AniDB/TVmaze/OMDb, alternative episode orders, archive extraction, split parts, symlink/keeplink, SHA3, artwork/NFO and other post-processing, scripting and command line, subtitle upload, code signing, MediaInfo (FFprobe is used).

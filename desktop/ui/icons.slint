@@ -1,0 +1,35 @@
+// MediaBot's own icons by name
+export component Ico inherits Image {
+    in property <string> n;
+    in property <length> s: 16px;
+    width: s;
+    height: s;
+    source: n == "bad" ? @image-url("icons/bad.svg")
+        : n == "busy" ? @image-url("icons/busy.svg")
+        : n == "checksums" ? @image-url("icons/checksums.svg")
+        : n == "clear" ? @image-url("icons/clear.svg")
+        : n == "copy" ? @image-url("icons/copy.svg")
+        : n == "edit" ? @image-url("icons/edit.svg")
+        : n == "episodes" ? @image-url("icons/episodes.svg")
+        : n == "fetch" ? @image-url("icons/fetch.svg")
+        : n == "file" ? @image-url("icons/file.svg")
+        : n == "filter" ? @image-url("icons/filter.svg")
+        : n == "find" ? @image-url("icons/find.svg")
+        : n == "folder" ? @image-url("icons/folder.svg")
+        : n == "go" ? @image-url("icons/go.svg")
+        : n == "history" ? @image-url("icons/history.svg")
+        : n == "info" ? @image-url("icons/info.svg")
+        : n == "link" ? @image-url("icons/link.svg")
+        : n == "list" ? @image-url("icons/list.svg")
+        : n == "match" ? @image-url("icons/match.svg")
+        : n == "ok" ? @image-url("icons/ok.svg")
+        : n == "preset" ? @image-url("icons/preset.svg")
+        : n == "remove" ? @image-url("icons/remove.svg")
+        : n == "rename" ? @image-url("icons/rename.svg")
+        : n == "save" ? @image-url("icons/save.svg")
+        : n == "settings" ? @image-url("icons/settings.svg")
+        : n == "subtitles" ? @image-url("icons/subtitles.svg")
+        : n == "tools" ? @image-url("icons/tools.svg")
+        : n == "warn" ? @image-url("icons/warn.svg")
+        : @image-url("");
+}

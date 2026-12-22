@@ -1,8 +1,18 @@
 core:
   - changed-files: [{ any-glob-to-any-file: "core/**" }]
 ui:
-  - changed-files: [{ any-glob-to-any-file: ["src/**", "index.html"] }]
+  - changed-files: [{ any-glob-to-any-file: ["desktop/**"] }]
 documentation:
   - changed-files: [{ any-glob-to-any-file: ["**/*.md", "docs/**"] }]
 ci:
   - changed-files: [{ any-glob-to-any-file: ".github/**" }]
+packaging:
+  - changed-files: [{ any-glob-to-any-file: "packaging/**" }]
+windows:
+  - changed-files: [{ any-glob-to-any-file: ["packaging/windows/**", "desktop/src/shell/windows.rs"] }]
+linux:
+  - changed-files: [{ any-glob-to-any-file: ["packaging/linux/**", "desktop/src/shell/unix.rs"] }]
+metadata:
+  - changed-files: [{ any-glob-to-any-file: ["core/src/{tmdb,tvdb,provider,matcher}.rs"] }]
+subtitles:
+  - changed-files: [{ any-glob-to-any-file: ["core/src/{subs,opensubtitles}.rs"] }]

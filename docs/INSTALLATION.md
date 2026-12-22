@@ -5,10 +5,13 @@
 | File | Installs for | Admin rights |
 |---|---|---|
 | `MediaBot-Setup.exe` (recommended) | current user, `%LOCALAPPDATA%\MediaBot` | no |
+| `MediaBot-Portable.zip` | nobody; runs from any writable folder | no |
 | `MediaBot-Setup.msi` | all users, Program Files | yes |
 
 The installers are **not code-signed**, so Windows SmartScreen may warn about an unknown publisher.
 Silent installation: `MediaBot-Setup.exe /S`. Use one of the two installers, not both.
+
+**Portable:** unpack the zip and start `mediabot.exe`. Settings and history are kept in the `data` folder beside it, because of the `portable.txt` file. Keys stay in Windows Credential Manager, so enter them once per computer. To update, replace `mediabot.exe`. WebView2 must be present (it is part of Windows 11).
 
 Uninstall from Windows Settings → Apps. Settings and history stay in `%APPDATA%\app.mediabot.desktop`; delete that folder to remove them, and remove stored keys in Windows Credential Manager.
 

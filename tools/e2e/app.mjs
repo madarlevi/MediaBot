@@ -59,7 +59,13 @@ export async function launch(exe, data, env, port) {
   const send = (method, params = {}) =>
     new Promise((r, j) => {
       const n = ++id;
-      wait.set(n, (d) => (d.error ? j(new Error(d.error.message)) : r(d.result)));
+      // input events are never answered while the window is minimised
+      const t = setTimeout(() => j(new Error(`no answer to ${method}; is the window minimised?`)), 15000 * SLOW);
+      wait.set(n, (d) => {
+        clearTimeout(t);
+        if (d.error) j(new Error(d.error.message));
+        else r(d.result);
+      });
       ws.send(JSON.stringify({ id: n, method, params }));
     });
   await send("Runtime.enable");

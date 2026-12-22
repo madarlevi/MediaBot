@@ -27,6 +27,7 @@ One client per service with request spacing, retry and `Retry-After` support; TM
 
 ## Data
 - Database: `%APPDATA%\app.mediabot.desktop\mediabot.db`
+- Portable mode: with `portable.txt` beside the program, the database and web view data go to `data` in the same folder
 - Secrets: Windows Credential Manager; the UI only learns whether they exist.
 - Test mode: `MEDIABOT_DATA` selects another data folder and keeps secrets in memory. Only then are `MEDIABOT_TMDB_URL` and `MEDIABOT_OS_URL` honoured.
 

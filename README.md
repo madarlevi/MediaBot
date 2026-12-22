@@ -8,6 +8,7 @@ Free and open source, for Windows.
 
 [![CI](https://github.com/madarlevi/MediaBot/actions/workflows/ci.yml/badge.svg)](https://github.com/madarlevi/MediaBot/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/madarlevi/MediaBot/actions/workflows/codeql.yml/badge.svg)](https://github.com/madarlevi/MediaBot/actions/workflows/codeql.yml)
+[![Release](https://img.shields.io/github/v/release/madarlevi/MediaBot)](https://github.com/madarlevi/MediaBot/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 [Install](#install) · [Features](#features) · [User guide](docs/USER_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Magyarul](#magyarul)
@@ -30,8 +31,11 @@ Free and open source, for Windows.
 | ![Choosing between two films with the same title](docs/screenshots/mediabot/disambiguation.png) | ![Format editor](docs/screenshots/mediabot/format-editor.png) |
 
 ## Install
-1. Download `MediaBot-Setup.exe` from [Releases](https://github.com/madarlevi/MediaBot/releases). If there is no release yet, [build it yourself](docs/INSTALLATION.md#build-from-source).
-2. The installer is not code-signed, so Windows may warn about an unknown publisher. You can [verify the download](SECURITY.md#checking-a-download).
+1. Download from the [latest release](https://github.com/madarlevi/MediaBot/releases/latest):
+   - **`MediaBot-Setup.exe`**: normal installation, no administrator rights needed
+   - **`MediaBot-Portable.zip`**: no installation; unpack and start `mediabot.exe`
+   - `MediaBot-Setup.msi`: for all users, needs administrator rights
+2. The files are not code-signed, so Windows may warn about an unknown publisher. You can [verify the download](SECURITY.md#checking-a-download).
 3. Start MediaBot and press **Set up keys**.
 
 | Key | Needed for | Cost |

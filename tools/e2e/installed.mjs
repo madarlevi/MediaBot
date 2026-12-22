@@ -6,7 +6,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { launch, sleep, until } from "./app.mjs";
 const exe = process.argv[2],
-  data = path.join(process.env.APPDATA, "app.mediabot.desktop");
+  profile = path.join(process.env.APPDATA, "app.mediabot.desktop"),
+  portable = fs.existsSync(path.join(path.dirname(exe), "portable.txt")),
+  data = portable ? path.join(path.dirname(exe), "data") : profile;
 if (fs.existsSync(data)) {
   console.log(`refusing: ${data} exists`);
   process.exit(2);
@@ -45,6 +47,10 @@ try {
   await a.ev("window.__TAURI_INTERNALS__.invoke('secret_set',{key:'tmdbKey',value:''})");
   assert.equal((await a.ev("window.__TAURI_INTERNALS__.invoke('secrets_present')")).tmdbKey, false);
   ok("key removed again");
+  if (portable) {
+    assert.ok(!fs.existsSync(profile) && !fs.existsSync(path.join(process.env.LOCALAPPDATA, "app.mediabot.desktop")));
+    ok("portable copy leaves the Windows profile alone");
+  }
   assert.deepEqual(a.errors, []);
   await sleep(300);
 } catch (e) {

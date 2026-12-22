@@ -2,20 +2,37 @@
 mod commands;
 mod state;
 
+use std::path::PathBuf;
 use tauri::Manager;
 
-/// Port and web view folder for end-to-end tests, which drive the window from outside. Set in code because
-/// WebView2 ignores its environment variables in elevated processes, such as CI jobs. Test mode only.
-fn test_webview() -> Option<(u16, std::path::PathBuf)> {
-    let data = std::env::var_os("MEDIABOT_DATA")?;
-    let port = std::env::var("MEDIABOT_DEBUG_PORT").ok()?.parse().ok()?;
-    Some((port, std::path::Path::new(&data).join("webview")))
+/// Where everything is kept when it is not the user's profile: the folder of a test run, or `data` beside the
+/// program when a `portable.txt` lies next to it. Stored keys stay in Windows Credential Manager in portable mode.
+fn own_folder() -> Option<PathBuf> {
+    if let Some(d) = std::env::var_os("MEDIABOT_DATA") {
+        return Some(d.into());
+    }
+    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    dir.join("portable.txt").is_file().then(|| dir.join("data"))
+}
+
+/// End-to-end tests drive the window through this port. Set in code because WebView2 ignores its environment
+/// variables in elevated processes, such as CI jobs. Test mode only.
+fn test_port() -> Option<u16> {
+    std::env::var_os("MEDIABOT_DATA")?;
+    std::env::var("MEDIABOT_DEBUG_PORT").ok()?.parse().ok()
+}
+
+/// Without a window yet, a plain message box is the only way to explain why the program cannot start.
+fn startup_error(text: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR};
+    let w = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    unsafe { MessageBoxW(std::ptr::null_mut(), w(text).as_ptr(), w("MediaBot").as_ptr(), MB_ICONERROR) };
 }
 
 fn main() {
     let mut context = tauri::generate_context!();
-    let test = test_webview();
-    if test.is_some() {
+    let own = own_folder();
+    if own.is_some() {
         context.config_mut().app.windows.iter_mut().for_each(|w| w.create = false);
         // created in setup instead
     }
@@ -33,19 +50,26 @@ fn main() {
     builder
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
-            let dir = match std::env::var_os("MEDIABOT_DATA") {
-                Some(d) => d.into(),
+            let dir = match &own {
+                Some(d) => d.clone(),
                 None => app.path().app_data_dir()?,
             };
-            app.manage(state::App::new(&dir)?);
-            if let Some((port, folder)) = &test {
+            match state::App::new(&dir) {
+                Ok(state) => app.manage(state),
+                Err(e) => {
+                    startup_error(&format!("{}\n\n{e}", dir.display()));
+                    std::process::exit(1);
+                }
+            };
+            if own.is_some() {
                 for w in app.config().app.windows.clone() {
-                    tauri::WebviewWindowBuilder::from_config(app, &w)?
-                        .data_directory(folder.clone())
-                        .additional_browser_args(&format!(
+                    let mut b = tauri::WebviewWindowBuilder::from_config(app, &w)?.data_directory(dir.join("webview"));
+                    if let Some(port) = test_port() {
+                        b = b.additional_browser_args(&format!(
                             "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
-                        ))
-                        .build()?;
+                        ));
+                    }
+                    b.build()?;
                 }
             }
             Ok(())
